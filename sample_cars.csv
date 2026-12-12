@@ -1,0 +1,9 @@
+car_id,brand,model,year,price,fuel,city
+1,Toyota,Corolla,2022,1250000,Hybrid,Istanbul
+2,Renault,Clio,2021,890000,Gasoline,Ankara
+3,Volkswagen,Golf,2023,1780000,Gasoline,Izmir
+4,Fiat,Egea,2020,760000,Diesel,Ankara
+5,Hyundai,Tucson,2024,2190000,Hybrid,Bursa
+6,Tesla,Model 3,2023,2450000,Electric,Istanbul
+7,Volvo,XC40,2022,1980000,Electric,Izmir
+8,Honda,Civic,2021,1320000,Gasoline,Antalya

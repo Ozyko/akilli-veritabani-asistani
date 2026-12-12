@@ -1,0 +1,5 @@
+shipment,carrier,distance_km,delivery_days,status
+SHP-101,Anadolu Kargo,420,2,Delivered
+SHP-102,Hizli Tasima,1180,4,In transit
+SHP-103,Anadolu Kargo,95,1,Delivered
+SHP-104,Global Freight,2250,7,Delayed

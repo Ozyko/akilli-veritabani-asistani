@@ -1,0 +1,13 @@
+order_id,order_date,region,category,revenue,units
+1001,2025-01-03,Marmara,Elektronik,24500,14
+1002,2025-01-04,İç Anadolu,Ev,8700,22
+1003,2025-01-05,Ege,Gıda,6300,48
+1004,2025-01-06,Marmara,Ev,11900,31
+1005,2025-01-08,Akdeniz,Elektronik,18200,9
+1006,2025-01-09,Ege,Ev,7600,17
+1007,2025-01-11,İç Anadolu,Gıda,5200,39
+1008,2025-01-13,Marmara,Gıda,9400,42
+1009,2025-01-15,Akdeniz,Ev,11200,26
+1010,2025-01-17,Ege,Elektronik,21000,11
+1011,2025-01-18,İç Anadolu,Elektronik,15900,8
+1012,2025-01-20,Marmara,Gıda,7100,36

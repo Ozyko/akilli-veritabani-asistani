@@ -1,0 +1,61 @@
+# VeriAsistanı
+
+**VeriAsistanı**, farklı konulara ait CSV/TSV dosyalarını ayrı çalışma alanlarında düzenleyip doğal dilde sorgulayan, yerel çalışan bir veri analizi prototipidir. İlk çalıştırmada 10 örnek konu alanı hazır gelir: öğrenciler, araçlar, satışlar, iklim, sinema, spor, finans, kütüphane, etkinlikler ve lojistik. Yeni klasörlerle başka konular da eklenebilir.
+
+## Öne çıkanlar
+
+- Koyu/açık tema ve Türkçe/İngilizce arayüz
+- Sol menüden konu çalışma alanı seçimi ve yeni alan oluşturma
+- Bir kerede en fazla 10 CSV/TSV dosyası içe aktarma (dosya başına 25 MB, 100.000 satır)
+- Başlıklardan şema keşfi ve dosya açıklamasını kullanan sözlüksel RAG bağlamı (embedding/vector veritabanı yok)
+- Türkçe/İngilizce soru → SQL, salt okunur sorgu doğrulama ve seçili alana sınırlama
+- Sonuç tablosunda arama/sıralama, basit grafik, SQL kopyalama, CSV indirme
+- Soruları tarayıcıda kaydedip yeniden çalıştırma
+- Son 100 tamamlanan sorgunun sonuç kopyasını SQLite geçmişinde saklama; sonucu görüntüleme ve güncel veri üzerinde yeniden çalıştırma
+- Gemini anahtarı eklemek isteğe bağlı; anahtarsız mod sınırlı demo sorgu kalıpları kullanır
+- Her başarılı sorguda görünen yedi adımlı, tek çağrılı işlem izi
+- Anahtarsız demo kalıplarında sayım, toplam/ortalama, kategoriye göre gruplayarak özetleme, basit sayı filtresi ve sıralama
+
+## Çalıştırma
+
+1. Python 3.10+ kur.
+2. Bu klasörde terminal açıp `python app.py` (Windows: `py app.py`) çalıştır.
+3. Tarayıcıda `http://127.0.0.1:8000` adresini aç.
+
+VS Code ile başlatmak için önce VS Code penceresine tıkla, sonra menüden **Terminal → Run Task → Run VeriAsistani (Python API)** seç. İstersen VS Code aktifken `Ctrl+Shift+P` yazıp **Tasks: Run Task** seçeneğini açabilirsin. Bu kısayol tarayıcı penceresinde farklı çalışır. Görev sunucuyu başlatır ve uygulamayı tarayıcıda açar. Sunucu terminalini kapatmak için `Ctrl+C` kullan. Live Server'ın `:5500` adresi yalnızca statik önizlemedir; API bağlantısı için `:8000` adresini kullan.
+
+Yalnızca Python standart kütüphanesi gerekir. İlk açılışta örnek `assistant.sqlite3` veritabanı hazırlanır. Yerel veritabanı `.gitignore` ile Git dışında tutulur; örnek CSV dosyaları depoya eklenebilir.
+
+## Gemini API anahtarı ne işe yarar?
+
+Anahtar, uygulamanın Gemini'ye istek göndermesine izin verir. Gemini, kullanıcının sorusu ile seçili çalışma alanının tablo/alan şemasını kullanarak SQL taslağı üretir. Anahtarsız demo modu yalnızca önceden tanımlanmış sınırlı soru kalıplarını tanır; Gemini bağlantısı daha çeşitli soruların çevrilmesine yardımcı olur.
+
+Uygulamada sağ üstteki **Gemini** düğmesini aç, Google AI Studio'dan aldığın anahtarı gir ve bağlantı testini başlat. Anahtar uygulama çalışırken bellekte tutulur, veritabanına yazılmaz. Sunucuyu yeniden başlatınca güvenlik için anahtarı tekrar girmen gerekir. Google'a soru metni ve seçili alanın şema/açıklama bağlamı gönderilir; CSV satırlarının tamamı gönderilmez. Sağlayıcıya veri göndermek istemiyorsan anahtarı ekleme. Anahtarı GitHub'a, README'ye veya kaynak koda koyma. Gemini'nin güncel OpenAI uyumlu arabirimi kullanılmaktadır.
+
+Her bağlantı testi ve Gemini sorgusu API isteği gönderir. Kota/model sınırı dolduğunda 429 alınabilir; uygulama otomatik yeniden deneme yapmaz. Faturalandırmayı etkinleştirmek ücret oluşturabilir; ücretsiz kullanımda kalmak istiyorsan açma. Kota durumunu AI Studio'daki [rate limits](https://aistudio.google.com/rate-limit) sayfasından incele. Geçmiş sonucu görüntülemek yeni API isteği yapmaz; **Yinele** yeni bir sorgu gönderir.
+
+Model menüsünden kullanılabilir Gemini modelini seçebilir veya listede olmayan bir model kimliğini girebilirsin; erişim Google hesabına ve seçilen modelin API desteğine bağlıdır. Sorgu ekranındaki **Genel veri analisti**, **İş analisti** ve **Veri kalite denetçisi** profilleri, Gemini'ye verilen yönlendirmeyi değiştirir. Bunlar ayrı modeller değildir; anahtarsız demo kalıpları da bu profillerle genişlemez.
+
+## Güvenlik ve prototip sınırları
+
+Sorgu akışı yalnızca seçili çalışma alanının tablolarını bağlama alır; SQL tek bir `SELECT` olarak doğrulanır, salt okunur SQLite bağlantısında çalışır ve sonuç sayısı 100 ile sınırlanır. Bu önlemler sınıf demosu için tasarlanmıştır. Uygulama tek kullanıcılıdır; oturum açma, ekip paylaşımı, kurumsal yetkilendirme, yedekleme ve üretim dağıtımı içermez. Gerçek öğrenci, müşteri veya hassas şirket verisi yükleme.
+
+GitHub'a göndermeden önce `assistant.sqlite3` içindeki yerel verileri ve `.env` dosyalarını depoya eklemediğini kontrol et. `.gitignore` bunları dışlar; daha önce Git ile izlemeye alındılarsa dosyayı depodan ayrıca çıkarmak gerekir. API anahtarı hiçbir zaman kaynak dosyalara yazılmamalıdır.
+
+## Araştırma eşleştirmesi ve kontroller
+
+Yedi adım, yedi ayrı yapay zekâ modeli değildir; tek bir istekte sırayla çalışan doğrulama, şema getirme, yönlendirme, SQL üretme, denetleme, yürütme ve sonuç kontrol fonksiyonlarıdır. Makalelerde geçen çoklu SQL adayı seçme, otomatik öz-düzeltme, vector RAG ve kamu benchmark skorları bu prototipte uygulanmış/ölçülmüş değildir. Anahtarsız demo modu sayım, toplam/ortalama, kategoriye göre özetleme, sayı filtresi ve sıralama gibi belli kalıpları destekler; anlamadığı isteği sessizce başka sorguya çevirmek yerine reddeder. Kaynakların her biri ve uygulamadaki gerçek karşılığı [araştırma eşleştirme notunda](RESEARCH_ALIGNMENT.md) açıklanır.
+
+Çevrimdışı regresyon kontrolleri için `python -m unittest discover -s tests -v` çalıştır. 14 test; on başlangıç alanını, 28 konuya özel örnek soruyu, Türkçe/İngilizce sorguları, aynı klasörde birden fazla kaynağı, yinelenen klasör adlarını, gruplamayı, içe aktarma/silmeyi, salt okunur SQL sınırını, alanlar arası veri yalıtımını ve HTTP uçlarını kontrol eder. Bunlar küçük işlev regresyonlarıdır; Spider/BIRD/EHRSQL/TURSpider doğruluk skoru değildir. Uygulama veritabanının yerini `DATABASE_PATH` ortam değişkeniyle ayarlayabilirsin; boş bir yol ilk açılışta örnek çalışma alanlarını oluşturur.
+
+## Kısa demo akışı
+
+1. Öğrenciler alanında “Kaç öğrenci var?” sorusunu çalıştır; tablo ve üretilen SQL'i göster.
+2. Grafik görünümüne geç, soruyu kaydet ve tekrar çalıştır.
+3. İklim alanında “Bölgelere göre ortalama sıcaklık” örneğini dene; şema bağlamı ile yedi adımlı izi aç.
+4. Araçlar alanında model sıralamasını, tablo aramasını ve CSV indirmeyi göster.
+5. Sinema, spor, finans, kütüphane, etkinlikler ve lojistik klasörlerine dönüp her birinden bir örnek sorgu çalıştır.
+6. Yeni konu klasörü oluşturup bir veya daha fazla CSV içe aktar; farklı kaynakların aynı alanda durabildiğini göster.
+7. Koyu/açık tema ve dil düğmelerini, Gemini ayar penceresindeki anahtar açıklamasını göster.
+
+Sunum cümlesi: “Bu prototip, farklı veri konularını ayrı çalışma alanlarında tutuyor; şema tabanlı bağlamla doğal dil sorusunu salt okunur SQL'e çevirip denetlenebilir tablo veya grafik sonucu sunuyor.”

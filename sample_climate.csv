@@ -1,0 +1,5 @@
+city,region,temperature_c,rainfall_mm,observation_date
+Nairobi,Central,24,12,2025-01-04
+Mombasa,Coast,29,38,2025-01-04
+Kisumu,West,27,22,2025-01-04
+Izmir,Aegean,18,14,2025-01-04
