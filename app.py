@@ -81,47 +81,67 @@ def slug(value: str) -> str:
 
 def initialize_db():
     with closing(connect()) as conn:
-        conn.execute("CREATE TABLE IF NOT EXISTS _workspaces (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, description TEXT NOT NULL DEFAULT '')")
-        conn.execute("CREATE TABLE IF NOT EXISTS _dataset_catalog (table_name TEXT PRIMARY KEY, label TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', row_count INTEGER NOT NULL DEFAULT 0, workspace_id INTEGER NOT NULL DEFAULT 1)")
+        conn.execute("CREATE TABLE IF NOT EXISTS _workspaces (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, description TEXT NOT NULL DEFAULT '', deleted_at TEXT DEFAULT NULL)")
+        conn.execute("CREATE TABLE IF NOT EXISTS _dataset_catalog (table_name TEXT PRIMARY KEY, label TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', row_count INTEGER NOT NULL DEFAULT 0, workspace_id INTEGER NOT NULL DEFAULT 1, deleted_at TEXT DEFAULT NULL)")
         conn.execute("CREATE TABLE IF NOT EXISTS _query_history (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, workspace_id INTEGER NOT NULL, workspace_name TEXT NOT NULL, question TEXT NOT NULL, role_profile TEXT NOT NULL, mode TEXT NOT NULL, result_json TEXT NOT NULL)")
         current={r[1] for r in conn.execute("PRAGMA table_info(_dataset_catalog)")}
         legacy_dataset_scope="workspace_id" not in current
         if legacy_dataset_scope:
             conn.execute("ALTER TABLE _dataset_catalog ADD COLUMN workspace_id INTEGER NOT NULL DEFAULT 1")
+        for tbl in ("_workspaces", "_dataset_catalog"):
+            cols = {r[1] for r in conn.execute(f"PRAGMA table_info({tbl})")}
+            if "deleted_at" not in cols:
+                conn.execute(f"ALTER TABLE {tbl} ADD COLUMN deleted_at TEXT DEFAULT NULL")
         for name, _, description in SAMPLE_WORKSPACES:
             conn.execute("INSERT OR IGNORE INTO _workspaces(name,description) VALUES(?,?)",(name,description))
-        # Existing prototype datasets are kept and assigned to the sales workspace.
         sales_id=conn.execute("SELECT id FROM _workspaces WHERE name='Satışlar'").fetchone()[0]
         if legacy_dataset_scope:
             conn.execute("UPDATE _dataset_catalog SET workspace_id=? WHERE workspace_id=1",(sales_id,))
         conn.commit()
-    for name,filename,description in SAMPLE_WORKSPACES:
-        wid=next(w["id"] for w in workspaces() if w["name"]==name)
-        if not catalog(wid):
-            sample=(ROOT/filename).read_text(encoding="utf-8-sig")
-            import_csv(f"Örnek {name} Verisi",description,sample,wid)
+    with closing(connect()) as conn:
+        all_ws = [dict(r) for r in conn.execute("SELECT id, name, deleted_at FROM _workspaces").fetchall()]
+        for name, filename, description in SAMPLE_WORKSPACES:
+            ws_row = next((w for w in all_ws if w["name"] == name), None)
+            if ws_row and ws_row["deleted_at"] is None:
+                has_any = conn.execute("SELECT 1 FROM _dataset_catalog WHERE workspace_id=?", (ws_row["id"],)).fetchone()
+                if not has_any:
+                    sample=(ROOT/filename).read_text(encoding="utf-8-sig")
+                    import_csv(f"Örnek {name} Verisi",description,sample,ws_row["id"])
 
 def workspaces():
     with closing(connect()) as conn:
-        rows=conn.execute("SELECT w.id,w.name,w.description,COUNT(d.table_name) AS dataset_count FROM _workspaces w LEFT JOIN _dataset_catalog d ON d.workspace_id=w.id GROUP BY w.id ORDER BY w.id").fetchall()
+        rows=conn.execute("""
+            SELECT w.id, w.name, w.description, COUNT(d.table_name) AS dataset_count
+            FROM _workspaces w
+            LEFT JOIN _dataset_catalog d ON d.workspace_id=w.id AND d.deleted_at IS NULL
+            WHERE w.deleted_at IS NULL
+            GROUP BY w.id ORDER BY w.id
+        """).fetchall()
     return [dict(r) for r in rows]
 
 def create_workspace(name: str, description: str=""):
     name=name.strip()
     if not name or len(name)>60: raise ValueError("Klasör adı 1–60 karakter olmalı.")
     with closing(connect()) as conn:
-        existing_names = conn.execute("SELECT name FROM _workspaces").fetchall()
-        if any(row[0].casefold() == name.casefold() for row in existing_names): raise ValueError("Bu klasör adı zaten kullanılıyor.")
+        existing_rows = conn.execute("SELECT id, name, deleted_at FROM _workspaces").fetchall()
+        for row in existing_rows:
+            if row["name"].casefold() == name.casefold():
+                if row["deleted_at"] is not None:
+                    raise ValueError("Bu isimde bir klasör çöp kutusunda bekliyor. Önce geri yükleyin veya kalıcı silin.")
+                raise ValueError("Bu klasör adı zaten kullanılıyor.")
         cur=conn.execute("INSERT INTO _workspaces(name,description) VALUES(?,?)",(name,description.strip()[:500]))
         conn.commit(); wid=cur.lastrowid
     return {"id":wid,"name":name,"description":description.strip()}
 
-def catalog(workspace_id=None):
+def catalog(workspace_id=None, include_deleted=False):
     with closing(connect()) as conn:
+        cond = "" if include_deleted else "deleted_at IS NULL"
         if workspace_id is None:
-            rows=conn.execute("SELECT table_name,label,description,row_count,workspace_id FROM _dataset_catalog ORDER BY label").fetchall()
+            q = f"SELECT table_name,label,description,row_count,workspace_id FROM _dataset_catalog {'WHERE '+cond if cond else ''} ORDER BY label"
+            rows=conn.execute(q).fetchall()
         else:
-            rows=conn.execute("SELECT table_name,label,description,row_count,workspace_id FROM _dataset_catalog WHERE workspace_id=? ORDER BY label",(workspace_id,)).fetchall()
+            where = f"workspace_id=? {'AND '+cond if cond else ''}"
+            rows=conn.execute(f"SELECT table_name,label,description,row_count,workspace_id FROM _dataset_catalog WHERE {where} ORDER BY label",(workspace_id,)).fetchall()
     return [dict(row) for row in rows]
 
 def table_schema(table_name: str):
@@ -136,13 +156,86 @@ def all_schemas(workspace_id=None):
     return result
 
 def delete_dataset(table_name: str):
-    if not table_name.startswith(ALLOWED_PREFIX) or table_name not in {d["table_name"] for d in catalog()}:
+    if not table_name.startswith(ALLOWED_PREFIX) or table_name not in {d["table_name"] for d in catalog(include_deleted=True)}:
         raise ValueError("Bu veri kaynağı bulunamadı.")
     with closing(connect()) as conn:
-        conn.execute(f"DROP TABLE {quote_ident(table_name)}")
+        conn.execute(f"DROP TABLE IF EXISTS {quote_ident(table_name)}")
         conn.execute("DELETE FROM _dataset_catalog WHERE table_name=?", (table_name,))
         conn.commit()
     return {"deleted":True}
+
+def trash_list():
+    with closing(connect(readonly=True)) as conn:
+        ws = [dict(r) for r in conn.execute("SELECT id, name, description, deleted_at FROM _workspaces WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC").fetchall()]
+        srcs = [dict(r) for r in conn.execute("""
+            SELECT d.table_name, d.label, d.row_count, d.deleted_at, w.name AS workspace_name
+            FROM _dataset_catalog d
+            LEFT JOIN _workspaces w ON d.workspace_id = w.id
+            WHERE d.deleted_at IS NOT NULL AND (w.deleted_at IS NULL OR w.id IS NULL)
+            ORDER BY d.deleted_at DESC
+        """).fetchall()]
+    return {"workspaces": ws, "sources": srcs}
+
+def move_to_trash(kind: str, target):
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    with closing(connect()) as conn:
+        if kind == "workspace":
+            wid = int(target)
+            cur = conn.execute("UPDATE _workspaces SET deleted_at=? WHERE id=? AND deleted_at IS NULL", (now, wid))
+            if cur.rowcount == 0:
+                raise ValueError("Çalışma alanı bulunamadı.")
+            conn.execute("UPDATE _dataset_catalog SET deleted_at=? WHERE workspace_id=? AND deleted_at IS NULL", (now, wid))
+        elif kind == "source":
+            tname = str(target)
+            if not tname.startswith(ALLOWED_PREFIX):
+                raise ValueError("Geçersiz veri kaynağı.")
+            cur = conn.execute("UPDATE _dataset_catalog SET deleted_at=? WHERE table_name=? AND deleted_at IS NULL", (now, tname))
+            if cur.rowcount == 0:
+                raise ValueError("Veri kaynağı bulunamadı.")
+        else:
+            raise ValueError("Geçersiz silme türü.")
+        conn.commit()
+    return {"trashed": True}
+
+def restore_from_trash(kind: str, target):
+    with closing(connect()) as conn:
+        if kind == "workspace":
+            wid = int(target)
+            cur = conn.execute("UPDATE _workspaces SET deleted_at=NULL WHERE id=? AND deleted_at IS NOT NULL", (wid,))
+            if cur.rowcount == 0:
+                raise ValueError("Geri yüklenecek çalışma alanı bulunamadı.")
+            conn.execute("UPDATE _dataset_catalog SET deleted_at=NULL WHERE workspace_id=?", (wid,))
+        elif kind == "source":
+            tname = str(target)
+            row = conn.execute("SELECT workspace_id FROM _dataset_catalog WHERE table_name=? AND deleted_at IS NOT NULL", (tname,)).fetchone()
+            if row is None:
+                raise ValueError("Geri yüklenecek veri kaynağı bulunamadı.")
+            conn.execute("UPDATE _workspaces SET deleted_at=NULL WHERE id=?", (row["workspace_id"],))
+            conn.execute("UPDATE _dataset_catalog SET deleted_at=NULL WHERE table_name=?", (tname,))
+        else:
+            raise ValueError("Geçersiz geri yükleme türü.")
+        conn.commit()
+    return {"restored": True}
+
+def purge_from_trash(kind: str, target):
+    with closing(connect()) as conn:
+        if kind == "workspace":
+            wid = int(target)
+            tables = [r["table_name"] for r in conn.execute("SELECT table_name FROM _dataset_catalog WHERE workspace_id=?", (wid,)).fetchall()]
+            for t in tables:
+                conn.execute(f"DROP TABLE IF EXISTS {quote_ident(t)}")
+            conn.execute("DELETE FROM _dataset_catalog WHERE workspace_id=?", (wid,))
+            conn.execute("DELETE FROM _workspaces WHERE id=?", (wid,))
+        elif kind == "source":
+            tname = str(target)
+            if not tname.startswith(ALLOWED_PREFIX):
+                raise ValueError("Geçersiz veri kaynağı.")
+            conn.execute(f"DROP TABLE IF EXISTS {quote_ident(tname)}")
+            conn.execute("DELETE FROM _dataset_catalog WHERE table_name=?", (tname,))
+        else:
+            raise ValueError("Geçersiz kalıcı silme türü.")
+        conn.commit()
+    return {"purged": True}
 
 def save_query_history(result: dict, workspace_id: int):
     workspace=next((w for w in workspaces() if w["id"]==workspace_id),None)
@@ -215,8 +308,8 @@ def import_csv(label: str, description: str, contents: str, workspace_id: int):
         conn.execute(f"CREATE TABLE {quote_ident(table_name)} ({cols})")
         marks = ",".join("?" for _ in headers)
         conn.executemany(f"INSERT INTO {quote_ident(table_name)} VALUES ({marks})", rows)
-        if not conn.execute("SELECT 1 FROM _workspaces WHERE id=?",(workspace_id,)).fetchone(): raise ValueError("Önce geçerli bir klasör seç.")
-        conn.execute("INSERT INTO _dataset_catalog(table_name,label,description,row_count,workspace_id) VALUES(?,?,?,?,?)", (table_name,label.strip(),description.strip()[:1000],len(rows),workspace_id))
+        if not conn.execute("SELECT 1 FROM _workspaces WHERE id=? AND deleted_at IS NULL",(workspace_id,)).fetchone(): raise ValueError("Önce geçerli bir klasör seç.")
+        conn.execute("INSERT INTO _dataset_catalog(table_name,label,description,row_count,workspace_id,deleted_at) VALUES(?,?,?,?,?,NULL)", (table_name,label.strip(),description.strip()[:1000],len(rows),workspace_id))
         conn.commit()
     return {"table_name":table_name,"label":label.strip(),"rows":len(rows),"columns":headers}
 
@@ -330,7 +423,6 @@ def deterministic_sql(question: str, workspace_id: int):
         sql=f"SELECT * FROM {quote_ident(table)}"
 
     where=[]
-    # Match values that actually exist in the imported data; never interpolate user text.
     if not count_intent and not aggregate:
         with closing(connect(readonly=True)) as conn:
             for col in textcols:
@@ -506,6 +598,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=="/":
             body=(ROOT/"index.html").read_bytes(); self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8"); self.send_header("Content-Length",str(len(body))); self.send_header("X-Content-Type-Options","nosniff"); self.end_headers(); self.wfile.write(body)
         elif urlsplit(self.path).path=="/api/workspaces": self.reply({"workspaces":workspaces(),"llm_configured":bool(MODEL_CONFIG["api_key"]),"provider":MODEL_CONFIG["provider"],"model":MODEL_CONFIG["model"]})
+        elif urlsplit(self.path).path=="/api/trash": self.reply(trash_list())
         elif urlsplit(self.path).path=="/api/settings": self.reply({"configured":bool(MODEL_CONFIG["api_key"]),"provider":MODEL_CONFIG["provider"] if MODEL_CONFIG["api_key"] else "Demo","model":MODEL_CONFIG["model"]})
         elif urlsplit(self.path).path=="/api/history":
             query=parse_qs(urlsplit(self.path).query); raw=query.get("workspace_id",[None])[0]
@@ -550,6 +643,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(import_csv(str(data.get("label","")),str(data.get("description","")),contents,int(data.get("workspace_id",0))),201)
             if self.path=="/api/delete":
                 return self.reply(delete_dataset(str(data.get("table_name",""))))
+            if self.path=="/api/trash/delete":
+                return self.reply(move_to_trash(str(data.get("kind","")),data.get("target")))
+            if self.path=="/api/trash/restore":
+                return self.reply(restore_from_trash(str(data.get("kind","")),data.get("target")))
+            if self.path=="/api/trash/purge":
+                return self.reply(purge_from_trash(str(data.get("kind","")),data.get("target")))
             return self.reply({"error":"Adres bulunamadı."},404)
         except (ValueError,csv.Error,sqlite3.Error) as e: return self.reply({"error":str(e)},400)
         except RuntimeError as e: return self.reply({"error":str(e)},502)
