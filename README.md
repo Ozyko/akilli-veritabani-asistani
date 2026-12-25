@@ -12,6 +12,8 @@
 
 Görüntüler depodaki örnek verilerle, anahtarsız demo modunda alınmıştır.
 
+Proje raporu: [PDF](rapor/Akilli_Veritabani_Asistani_Rapor.pdf) · [Word](rapor/Akilli_Veritabani_Asistani_Rapor.docx)
+
 ## Öne çıkanlar
 
 - Koyu/açık tema ve Türkçe/İngilizce arayüz
