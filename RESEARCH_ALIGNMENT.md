@@ -1,6 +1,6 @@
 # Araştırma Kaynaklarıyla Proje Eşleştirmesi
 
-Bu not, verilen makale ve sunumların önerilerini prototipte gerçekten bulunan özelliklerden ayırır. Kaynaklardaki başarı oranları bu uygulamanın sonucu değildir; proje bu veri kümelerinde değerlendirilmemiştir.
+Bu not, verilen makale ve sunumların önerilerini prototipte gerçekten bulunan özelliklerden ayırır. Kaynaklardaki başarı oranları bu uygulamanın sonucu değildir; proje bu veri kümelerinde değerlendirilmemiştir. Projenin kendi 54 soruluk Türkçe test seti ve ölçüm betiği `eval/` klasöründedir.
 
 ## Kaynak → proje karşılığı
 
