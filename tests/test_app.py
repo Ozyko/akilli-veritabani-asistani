@@ -223,7 +223,8 @@ class AssistantTests(unittest.TestCase):
                 self.assertEqual(response.status, 200)
                 page = response.read()
                 self.assertIn("VeriAsistanı".encode(), page)
-                self.assertIn("Seven-role workflow trace".encode(), page)
+                self.assertIn("İşlem adımları".encode(), page)
+                self.assertRegex(page.decode(), r"(?s)\}else\{.{0,700}\n  loadWorkspaces\(\)")  # the page must load its data on open
             with urllib.request.urlopen(base + "/api/workspaces", timeout=3) as response:
                 self.assertEqual(len(json.loads(response.read())["workspaces"]), 10)
             with urllib.request.urlopen(base + "/api/settings", timeout=3) as response:

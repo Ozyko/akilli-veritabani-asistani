@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, urlsplit
 from urllib.error import HTTPError, URLError
 
 import demo_query
+import schema_design
 
 ROOT = Path(__file__).resolve().parent
 DB = Path(os.getenv("DATABASE_PATH", str(ROOT / "assistant.sqlite3"))).expanduser().resolve()
@@ -29,6 +30,7 @@ MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 MAX_REQUEST_BYTES = MAX_UPLOAD_BYTES * 2 + 100_000
 MAX_IMPORT_ROWS = 100_000
 QUERY_TIMEOUT_SECONDS = 10
+LLM_TIMEOUT_SECONDS = float(os.getenv("LLM_TIMEOUT", "25"))
 ALLOWED_PREFIX = "dataset_"
 SAMPLE_WORKSPACES = [
     ("Öğrenciler", "sample_students.csv", "Öğrenci, bölüm, not ve sınıf bilgileri"),
@@ -317,6 +319,46 @@ def import_csv(label: str, description: str, contents: str, workspace_id: int):
         conn.commit()
     return {"table_name":table_name,"label":label.strip(),"rows":len(rows),"columns":headers}
 
+def draft_design(description: str):
+    """Draft tables for a described system: ready templates without a key, the model with one."""
+    description=description.strip()
+    if len(description)<5: raise ValueError("Hangi sistemi tasarlamak istediğini birkaç kelimeyle anlat.")
+    if len(description)>1000: raise ValueError("Anlatım en fazla 1000 karakter olabilir.")
+    if not MODEL_CONFIG["api_key"]:
+        return schema_design.draft(schema_design.from_template(description),"ŞABLON")
+    answer=model_completion(description,[],system=schema_design.LLM_PROMPT)
+    try:
+        return schema_design.draft(schema_design.parse_llm(answer),"LLM")
+    except ValueError as e:
+        if "çıkarılamadı" in str(e): raise
+        retry=model_completion(f"{description}\n\nYour previous answer was rejected: {e}\nReturn the corrected JSON object only.",[],system=schema_design.LLM_PROMPT)
+        return schema_design.draft(schema_design.parse_llm(retry),"LLM · düzeltilmiş")
+
+def apply_design(raw: dict, name: str):
+    """Create the approved design as empty tables in a new workspace (all or nothing)."""
+    design=schema_design.clean(raw)
+    if not all(c["ok"] for c in schema_design.sandbox_test(design)[:1]): raise ValueError("Tasarım denemeden geçmedi; tablolar oluşturulmadı.")
+    workspace=create_workspace(name,"Tasarım: "+", ".join(t["name"] for t in design["tables"]))
+    try:
+        with closing(connect()) as conn:
+            taken={r[0].lower() for r in conn.execute("SELECT name FROM sqlite_master")}
+            renamed={}
+            for t in design["tables"]:
+                table=base=ALLOWED_PREFIX+t["name"]; suffix=2
+                while table in taken: table=f"{base}_{suffix}"; suffix+=1
+                taken.add(table); renamed[t["name"]]=table
+            conn.execute("BEGIN")
+            for statement in schema_design.create_statements(design,renamed.get): conn.execute(statement)
+            for t in design["tables"]:
+                conn.execute("INSERT INTO _dataset_catalog(table_name,label,description,row_count,workspace_id,deleted_at) VALUES(?,?,?,0,?,NULL)",
+                             (renamed[t["name"]],t["name"],"Tasarımdan oluşturulan boş tablo",workspace["id"]))
+            conn.commit()
+    except sqlite3.Error:
+        with closing(connect()) as conn:
+            conn.execute("DELETE FROM _workspaces WHERE id=?",(workspace["id"],)); conn.commit()
+        raise
+    return {**workspace,"tables":list(renamed.values())}
+
 def normalize(text: str) -> str:
     text = text.lower().replace("ı", "i")
     return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
@@ -377,7 +419,7 @@ def model_completion(question: str, context: list[str], *, key=None, model=None,
         ssl_ctx=ssl.create_default_context()
         ssl_ctx.options|=getattr(ssl,'OP_NO_TICKET',0)
         try:
-            with urllib.request.urlopen(req,timeout=25,context=ssl_ctx) as res:
+            with urllib.request.urlopen(req,timeout=LLM_TIMEOUT_SECONDS,context=ssl_ctx) as res:
                 payload=res.read()
         except (ssl.SSLError,URLError) as ssl_err:
             if not (isinstance(ssl_err,ssl.SSLError) or isinstance(getattr(ssl_err,'reason',None),ssl.SSLError)):
@@ -385,7 +427,7 @@ def model_completion(question: str, context: list[str], *, key=None, model=None,
             ssl_ctx_12=ssl.create_default_context()
             ssl_ctx_12.options|=getattr(ssl,'OP_NO_TICKET',0)
             ssl_ctx_12.maximum_version=ssl.TLSVersion.TLSv1_2
-            with urllib.request.urlopen(req,timeout=25,context=ssl_ctx_12) as res:
+            with urllib.request.urlopen(req,timeout=LLM_TIMEOUT_SECONDS,context=ssl_ctx_12) as res:
                 payload=res.read()
         if not payload or not payload.strip():
             raise RuntimeError("Gemini boş yanıt döndürdü. Model adını ve Google AI Studio API erişimini kontrol et.")
@@ -401,7 +443,7 @@ def model_completion(question: str, context: list[str], *, key=None, model=None,
             content="\n".join(str(part.get("text", "")) if isinstance(part,dict) else str(part) for part in content)
         if not isinstance(content,str) or not content.strip():
             raise RuntimeError("Gemini yanıtında SQL metni yok. Farklı bir metin üretim modeli seçip tekrar dene.")
-        return content.strip().strip("`").removeprefix("sql").strip()
+        return clean_sql(content)
     except HTTPError as e:
         if e.code in (401,403): raise ValueError("API anahtarı kabul edilmedi. Google AI Studio'daki Gemini API anahtarını kontrol et.") from e
         try:
@@ -427,7 +469,42 @@ def llm_sql(question: str, context: list[str], role_profile="analyst"):
     text=model_completion(question,context,role_profile=role_profile)
     if text and text.strip()=="CANNOT_ANSWER":
         raise ValueError("Bu soru seçili klasördeki bilgilerle yanıtlanamıyor.")
-    return text.strip().strip("`").removeprefix("sql").strip() if text else None
+    return clean_sql(text) if text else None
+
+def clean_sql(text: str) -> str:
+    """Take the statement out of an optional ```sql fence."""
+    fenced=re.search(r"(?is)```(?:sql|sqlite)?\s*(.*?)```",text)
+    text=(fenced.group(1) if fenced else text).strip().strip("`")
+    return re.sub(r"(?i)^sql(?:ite)?\s+(?=select|with)","",text).strip()
+
+def run_with_repair(question: str, context: list[str], first_sql: str, workspace_id: int, role_profile="analyst"):
+    """Execute LLM SQL; on an error or an empty result ask the model once for a corrected query.
+
+    The repaired query replaces the first one only if it runs, and for an empty first
+    result only if it returns rows. Returns a dict that keeps both attempts visible.
+    """
+    def attempt(sql):
+        try:
+            checked=validate_sql(sql)
+            return {"sql":checked,"result":run_query(checked,workspace_id),"error":None}
+        except (ValueError,sqlite3.Error) as e:
+            return {"sql":sql,"result":None,"error":str(e)}
+    first=attempt(first_sql)
+    outcome={"first":first,"final":first,"repair":None}
+    if first["error"] is None and first["result"][0]: return outcome
+    reason=f"SQLite error: {first['error']}" if first["error"] else (
+        "The query ran but returned no rows. Check the filters: stored text may be in English, in another letter case, or written without Turkish letters. "
+        "If an empty result is really correct, return the same query.")
+    feedback=(f"{question}\n\nYour previous SQL:\n{first['sql'][:4000]}\n\nExecution feedback: {reason}\n"
+              "Return only one corrected SELECT statement.")
+    answer=model_completion(feedback,context,role_profile=role_profile)
+    outcome["repair"]={"reason":"error" if first["error"] else "empty","message":first["error"] or "Sorgu hiç satır döndürmedi.","sql":None,"applied":False}
+    if not answer or answer.strip()=="CANNOT_ANSWER": return outcome
+    second=attempt(clean_sql(answer))
+    outcome["repair"]["sql"]=second["sql"]
+    if second["error"] is None and (first["error"] or second["result"][0]):
+        outcome["final"]=second; outcome["repair"]["applied"]=True
+    return outcome
 
 def configure_gemini(api_key: str, model: str):
     api_key=api_key.strip(); model=model.strip()
@@ -496,18 +573,37 @@ def process(question: str, workspace_id: int, role_profile="analyst"):
     plan=None if generated else demo_plan(question,workspace_id)
     mode="LLM" if generated else "DEMO · sınırlı şablonlar"
     stage("SQL üreticisi","Gemini SQL taslağı üretti." if generated else "Eşleşen demo kalıbı seçildi.")
-    sql=validate_sql(generated or plan["sql"])
+    repair=None
+    if generated:
+        outcome=run_with_repair(question,context,generated,workspace_id,resolved_profile)
+        repair,final=outcome["repair"],outcome["final"]
+        if final["error"]: raise ValueError(f"Modelin ürettiği SQL çalışmadı, bir düzeltme denemesi de sonuç vermedi: {final['error']}")
+        sql,(rows,columns,truncated)=final["sql"],final["result"]
+    else:
+        sql=validate_sql(plan["sql"])
+        rows,columns,truncated=run_query(sql,workspace_id)
     stage("SQL denetçisi","Tek ve salt okunur SELECT kuralı doğrulandı.")
-    rows,columns,truncated=run_query(sql,workspace_id)
     stage("Salt okunur yürütücü","Sorgu yalnızca seçili çalışma alanının tablolarında çalıştı.")
+    if repair:
+        why="hata verdi" if repair["reason"]=="error" else "boş döndü"
+        stage("Öz-düzeltme ajanı",f"İlk SQL {why}; modelden bir kez düzeltme istendi. "+("Düzeltilen SQL kullanıldı." if repair["applied"] else "Düzeltme kullanılmadı, ilk sonuç gösteriliyor."))
     stage("Sonuç denetçisi",f"{len(rows)} satır döndü; üst sınır {MAX_ROWS}."+(" Sonucun devamı kesildi." if truncated else ""))
-    return {"question":question,"sql":sql,"rows":rows,"columns":columns,"count":len(rows),"truncated":truncated,"explanation":plan["explanation"] if plan else None,"mode":mode,"context":context,"workflow":workflow,"role_profile":role_profile,"resolved_role_profile":resolved_profile,
+    return {"question":question,"sql":sql,"rows":rows,"columns":columns,"count":len(rows),"truncated":truncated,"explanation":plan["explanation"] if plan else None,"repair":repair,"mode":mode,"context":context,"workflow":workflow,"role_profile":role_profile,"resolved_role_profile":resolved_profile,
             "audit":{"read_only":True,"row_cap":MAX_ROWS,"returned_rows":len(rows),"workflow_stages":len(workflow),"role_profile":role_profile,"resolved_role_profile":resolved_profile}}
 
 class Handler(BaseHTTPRequestHandler):
+    def trusted(self):
+        """Refuse other websites: only this page may talk to the local server."""
+        allowed={"127.0.0.1","localhost","[::1]",os.getenv("HOST","127.0.0.1")}
+        host=self.headers.get("Host","").rsplit(":",1)[0] if not self.headers.get("Host","").endswith("]") else self.headers["Host"]
+        origin=self.headers.get("Origin")
+        if (host in allowed or "0.0.0.0" in allowed) and (origin is None or urlsplit(origin).netloc==self.headers.get("Host")): return True
+        self.reply({"error":"İstek yalnızca uygulamanın kendi sayfasından yapılabilir."},403)
+        return False
     def reply(self,obj,status=200):
         body=json.dumps(obj,ensure_ascii=False).encode(); self.send_response(status); self.send_header("Content-Type","application/json; charset=utf-8"); self.send_header("Content-Length",str(len(body))); self.send_header("X-Content-Type-Options","nosniff"); self.end_headers(); self.wfile.write(body)
     def do_GET(self):
+        if not self.trusted(): return
         if self.path=="/":
             body=(ROOT/"index.html").read_bytes(); self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8"); self.send_header("Content-Length",str(len(body))); self.send_header("X-Content-Type-Options","nosniff"); self.end_headers(); self.wfile.write(body)
         elif urlsplit(self.path).path=="/api/workspaces": self.reply({"workspaces":workspaces(),"llm_configured":bool(MODEL_CONFIG["api_key"]),"provider":MODEL_CONFIG["provider"],"model":MODEL_CONFIG["model"]})
@@ -531,6 +627,7 @@ class Handler(BaseHTTPRequestHandler):
             body=(ROOT/name).read_bytes(); self.send_response(200); self.send_header("Content-Type","text/csv; charset=utf-8"); self.send_header("Content-Disposition",f"attachment; filename={name}"); self.send_header("Content-Length",str(len(body))); self.end_headers(); self.wfile.write(body)
         else: self.reply({"error":"Adres bulunamadı."},404)
     def do_POST(self):
+        if not self.trusted(): return
         size=int(self.headers.get("Content-Length",0))
         if size>MAX_REQUEST_BYTES: return self.reply({"error":"İstek boyut sınırını aşıyor (25 MB/dosya)."},413)
         try: data=json.loads(self.rfile.read(size))
@@ -545,6 +642,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(result)
             if self.path=="/api/workspaces":
                 return self.reply(create_workspace(str(data.get("name","")),str(data.get("description",""))),201)
+            if self.path=="/api/design":
+                return self.reply(draft_design(str(data.get("description",""))))
+            if self.path=="/api/design/apply":
+                return self.reply(apply_design(data.get("design"),str(data.get("name",""))),201)
             if self.path=="/api/settings/gemini":
                 result=configure_gemini(str(data.get("api_key","")),str(data.get("model","gemini-4-hydrogen")))
                 return self.reply(result)

@@ -2,6 +2,9 @@
 
     python eval/olc.py --mod demo
     python eval/olc.py --mod llm        (GEMINI_API_KEY yoksa anahtarı gizli olarak sorar)
+    python eval/olc.py --mod llm --adres http://127.0.0.1:8199/v1 --model gemma   (yerel sunucu)
+
+LLM modunda ilk SQL ve öz-düzeltmeden sonraki SQL aynı çalıştırmada ayrı ayrı puanlanır.
 
 Her soru dört sonuçtan birini alır: dogru, yanlis, red, hata (SQL çalışmadı).
 Veriler geçici bir veritabanında kurulur; uygulamanın kendi veritabanına dokunulmaz.
@@ -18,6 +21,7 @@ import sqlite3
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
@@ -84,16 +88,27 @@ def judge(item: dict, workspace_id: int, mode: str) -> dict:
     sql = generate(item, workspace_id, mode)
     record = {**item, "uretilen_sql": sql, "saniye": round(time.monotonic() - started, 2)}
     if sql is None:
-        return {**record, "sonuc": "red"}
+        return {**record, "sonuc": "red", **({"sonuc_duzeltmeli": "red"} if mode == "llm" else {})}
+    if mode == "llm":
+        context = app.retrieve_context(item["soru"], workspace_id)
+        outcome = app.run_with_repair(item["soru"], context, sql, workspace_id, app.detect_role_profile(item["soru"], item["alan"]))
+        record.update(score(item, workspace_id, outcome["first"]["sql"]), saniye=round(time.monotonic() - started, 2))
+        record["duzeltme"] = outcome["repair"]
+        record["sonuc_duzeltmeli"] = score(item, workspace_id, outcome["final"]["sql"])["sonuc"]
+        return record
+    return {**record, **score(item, workspace_id, sql)}
+
+
+def score(item: dict, workspace_id: int, sql: str) -> dict:
     try:
         predicted = execute(sql, workspace_id)
     except (ValueError, sqlite3.Error) as error:
-        return {**record, "sonuc": "hata", "mesaj": str(error)}
+        return {"sonuc": "hata", "mesaj": str(error)}
     if item["sql"] is None:
-        return {**record, "sonuc": "yanlis"}
+        return {"sonuc": "yanlis"}
     is_count = bool(re.match(r"SELECT COUNT\(\*\) FROM", item["sql"]))
     ok = same_result(gold_rows(item, workspace_id), predicted, item.get("sirali", False), is_count)
-    return {**record, "sonuc": "dogru" if ok else "yanlis"}
+    return {"sonuc": "dogru" if ok else "yanlis"}
 
 
 def percent(part: int, whole: int) -> str:
@@ -111,16 +126,32 @@ def report(records: list[dict], total: int, mode: str, model: str) -> str:
              f"- **Yürütme doğruluğu (EX): {n(answerable, 'dogru')} / {len(answerable)} ({percent(n(answerable, 'dogru'), len(answerable))})**",
              f"- Yanlış cevap: {n(records, 'yanlis')} / {len(records)} ({percent(n(records, 'yanlis'), len(records))})",
              f"- Cevap verdiğinde doğruluk: {n(answered, 'dogru')} / {len(answered)} ({percent(n(answered, 'dogru'), len(answered))})",
-             f"- Yanıtlanamaz soruyu doğru reddetme: {n(unanswerable, 'red')} / {len(unanswerable)}", "",
+             f"- Yanıtlanamaz soruyu doğru reddetme: {n(unanswerable, 'red')} / {len(unanswerable)}", *repair_lines(records), "",
              "| Zorluk | Soru | Doğru | Yanlış | Red | SQL hatası |", "|---|---|---|---|---|---|"]
     for level in LEVELS:
         rows = [r for r in records if r["zorluk"] == level]
         lines.append(f"| {level} | {len(rows)} | " + " | ".join(str(n(rows, o)) for o in OUTCOMES) + " |")
-    lines += ["", "Yanıtlanamaz sorularda doğru davranış reddetmektir.", "", "| No | Alan | Soru | Sonuç | Üretilen SQL |", "|---|---|---|---|---|"]
+    lines += ["", "Yanıtlanamaz sorularda doğru davranış reddetmektir.", "", "| No | Alan | Soru | Sonuç | Düzeltmeli | İlk SQL |", "|---|---|---|---|---|---|"]
     for r in records:
         sql = " ".join((r["uretilen_sql"] or "–").split()).replace("|", "\\|")
-        lines.append(f"| {r['id']} | {r['alan']} | {r['soru']} | {r['sonuc']} | {'–' if sql == '–' else '`' + sql + '`'} |")
+        lines.append(f"| {r['id']} | {r['alan']} | {r['soru']} | {r['sonuc']} | {r.get('sonuc_duzeltmeli', '–')} | {'–' if sql == '–' else '`' + sql + '`'} |")
     return "\n".join(lines) + "\n"
+
+
+def repair_lines(records: list[dict]) -> list[str]:
+    if not any("sonuc_duzeltmeli" in r for r in records):
+        return []
+    answerable = [r for r in records if r["sql"]]
+    fixed = [{**r, "sonuc": r["sonuc_duzeltmeli"]} for r in records]
+    n = lambda rows, outcome: sum(r["sonuc"] == outcome for r in rows)
+    right = n([r for r in fixed if r["sql"]], "dogru")
+    asked = [r for r in records if r.get("duzeltme")]
+    return ["", "Yukarıdaki sayılar düzeltmesiz (ilk) SQL içindir. Tek adımlı öz-düzeltmeyle:", "",
+            f"- **EX: {right} / {len(answerable)} ({percent(right, len(answerable))})**",
+            f"- Yanlış cevap: {n(fixed, 'yanlis')} / {len(fixed)}, SQL hatası: {n(fixed, 'hata')}, red: {n(fixed, 'red')}",
+            f"- Düzeltme istenen soru: {len(asked)}; kullanılan düzeltme: {sum(r['duzeltme']['applied'] for r in asked)}",
+            f"- Yanlış/hatadan doğruya: {sum(r['sonuc'] != 'dogru' and r['sonuc_duzeltmeli'] == 'dogru' for r in records)}, "
+            f"doğrudan yanlışa: {sum(r['sonuc'] == 'dogru' and r['sonuc_duzeltmeli'] != 'dogru' for r in records)}"]
 
 
 def main():
@@ -128,7 +159,11 @@ def main():
     parser.add_argument("--mod", choices=("demo", "llm"), default="demo")
     parser.add_argument("--model", help="Gemini model kimliği")
     parser.add_argument("--bekle", type=float, default=6, help="LLM istekleri arasındaki saniye (kota için)")
+    parser.add_argument("--adres", help="OpenAI uyumlu başka bir sunucu, ör. http://127.0.0.1:8199/v1")
+    parser.add_argument("--es-zamanli", type=int, default=1, help="Aynı anda sorulacak soru (yalnızca yerel sunucu için)")
     args = parser.parse_args()
+    if args.adres:  # never forward a real key found in the environment to another address
+        app.MODEL_CONFIG.update({"provider": "Yerel", "api_key": "yerel", "base_url": args.adres, "model": args.model or "yerel"})
     if args.mod == "llm":
         if not app.MODEL_CONFIG["api_key"]:
             key = os.getenv("GEMINI_API_KEY") or getpass.getpass("Gemini API anahtarı (ekranda görünmez): ").strip()
@@ -142,15 +177,20 @@ def main():
         app.DB = Path(folder) / "olcum.sqlite3"
         app.initialize_db()
         ids = {w["name"]: w["id"] for w in app.workspaces()}
-        for index, item in enumerate(questions):
-            if index and args.mod == "llm":
+        def ask(index):
+            if index and args.mod == "llm" and not args.adres:
                 time.sleep(args.bekle)
-            try:
-                records.append(judge(item, ids[item["alan"]], args.mod))
-            except (RuntimeError, ValueError) as error:  # network, quota or key problem: not the model's answer
-                stopped = str(error)
-                break
-            print(f"{item['id']:16} {records[-1]['sonuc']}", flush=True)
+            return judge(questions[index], ids[questions[index]["alan"]], args.mod)
+        with ThreadPoolExecutor(args.es_zamanli if args.adres else 1) as pool:
+            jobs = [pool.submit(ask, index) for index in range(len(questions))]
+            for item, job in zip(questions, jobs):
+                try:
+                    records.append(job.result())
+                except (RuntimeError, ValueError) as error:  # network, quota or key problem: not the model's answer
+                    stopped = str(error)
+                    pool.shutdown(wait=False, cancel_futures=True)
+                    break
+                print(f"{item['id']:16} {records[-1]['sonuc']:7} {records[-1].get('sonuc_duzeltmeli', '')}", flush=True)
     if stopped:
         print("\nÖlçüm durdu:", stopped)
     if not records:
