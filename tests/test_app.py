@@ -139,7 +139,40 @@ class AssistantTests(unittest.TestCase):
             app.validate_sql("DELETE FROM _dataset_catalog")
         with self.assertRaises(ValueError):
             app.validate_sql("SELECT 1; DROP TABLE _dataset_catalog")
-        self.assertEqual(app.validate_sql("SELECT 1 LIMIT 9000"), "SELECT 1 LIMIT 100")
+        with self.assertRaises(ValueError):
+            app.validate_sql("WITH a AS (SELECT 1) DELETE FROM _dataset_catalog")
+        table = app.import_csv("Uzun", "", "n\n" + "\n".join(map(str, range(250))), self.workspace_ids["Spor"])["table_name"]
+        rows, _, truncated = app.run_query(app.validate_sql(f'SELECT * FROM "{table}" LIMIT 9000'), self.workspace_ids["Spor"])
+        self.assertEqual(len(rows), 100)
+        self.assertTrue(truncated)
+
+    def test_subquery_limit_is_not_rewritten(self):
+        sql = "SELECT AVG(x) FROM (SELECT x FROM t LIMIT 2000)"
+        self.assertEqual(app.validate_sql(sql), sql)
+
+    def test_cte_is_allowed_but_stays_inside_the_workspace(self):
+        wid = self.workspace_ids["Öğrenciler"]
+        table = app.catalog(wid)[0]["table_name"]
+        sql = app.validate_sql(f'WITH a AS (SELECT city, COUNT(*) AS n FROM "{table}" GROUP BY city) SELECT * FROM a')
+        self.assertEqual(sum(row["n"] for row in app.run_query(sql, wid)[0]), 6)
+        with self.assertRaises(Exception):
+            app.run_query("WITH a AS (SELECT * FROM _workspaces) SELECT * FROM a", wid)
+
+    def test_100k_rows_group_by_subquery_and_timeout(self):
+        wid = app.create_workspace("Büyük veri")["id"]
+        contents = "sehir,deger\n" + "\n".join(f"S{i % 50},{i}" for i in range(100_000))
+        table = app.import_csv("Büyük", "", contents, wid)["table_name"]
+        rows, _, truncated = app.run_query(f'SELECT sehir, SUM(deger) AS t FROM "{table}" GROUP BY sehir', wid)
+        self.assertEqual((len(rows), sum(r["t"] for r in rows), truncated), (50, sum(range(100_000)), False))
+        inner = app.validate_sql(f'SELECT COUNT(*) AS n FROM (SELECT deger FROM "{table}" LIMIT 2000)')
+        self.assertEqual(app.run_query(inner, wid)[0][0]["n"], 2000)
+        with patch.object(app, "QUERY_TIMEOUT_SECONDS", 0.05), self.assertRaisesRegex(ValueError, "süre sınırını"):
+            app.run_query(f'SELECT COUNT(*) FROM "{table}" a, "{table}" b WHERE a.deger < b.deger', wid)
+
+    def test_turkish_headers_keep_dotless_i(self):
+        wid = app.create_workspace("Başlıklar")["id"]
+        app.import_csv("Kişiler", "", "Adı,Yaşı,Sınıf\nEda,20,2\nCan,30,3\n", wid)
+        self.assertEqual([c["name"] for c in app.all_schemas(wid)[0]["columns"]], ["adi", "yasi", "sinif"])
 
     def test_workspace_scope_is_enforced_by_sqlite_authorizer(self):
         table = app.catalog(self.workspace_ids["Araçlar"])[0]["table_name"]

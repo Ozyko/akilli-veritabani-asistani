@@ -14,7 +14,8 @@
 - Son 100 tamamlanan sorgunun sonuç kopyasını SQLite geçmişinde saklama; sonucu görüntüleme ve güncel veri üzerinde yeniden çalıştırma
 - Gemini anahtarı eklemek isteğe bağlı; anahtarsız mod sınırlı demo sorgu kalıpları kullanır
 - Her başarılı sorguda görünen yedi adımlı, tek çağrılı işlem izi
-- Anahtarsız demo kalıplarında sayım, toplam/ortalama, kategoriye göre gruplayarak özetleme, basit sayı filtresi ve sıralama
+- Anahtarsız demo kalıplarında sayım, toplam/ortalama, tek sütuna göre gruplama, metin ve sayı filtreleri, sıralama ve en yüksek/en düşük N kayıt
+- Demo modunda her sonucun üstünde sorgunun ne yaptığını ve hangi filtreleri uyguladığını anlatan sade açıklama
 
 ## Çalıştırma
 
@@ -38,15 +39,15 @@ Model menüsünden kullanılabilir Gemini modelini seçebilir veya listede olmay
 
 ## Güvenlik ve prototip sınırları
 
-Sorgu akışı yalnızca seçili çalışma alanının tablolarını bağlama alır; SQL tek bir `SELECT` olarak doğrulanır, salt okunur SQLite bağlantısında çalışır ve sonuç sayısı 100 ile sınırlanır. Bu önlemler sınıf demosu için tasarlanmıştır. Uygulama tek kullanıcılıdır; oturum açma, ekip paylaşımı, kurumsal yetkilendirme, yedekleme ve üretim dağıtımı içermez. Gerçek öğrenci, müşteri veya hassas şirket verisi yükleme.
+Sorgu akışı yalnızca seçili çalışma alanının tablolarını bağlama alır; SQL tek bir `SELECT` (veya `WITH ... SELECT`) olarak doğrulanır ve salt okunur SQLite bağlantısında çalışır. En fazla 100 satır gösterilir; bu sınır SQL metni değiştirilmeden, satırlar okunurken uygulanır ve sonuç kesildiyse ekranda belirtilir. 10 saniyeyi aşan sorgular açıklayıcı bir mesajla durdurulur. Bu önlemler sınıf demosu için tasarlanmıştır. Uygulama tek kullanıcılıdır; oturum açma, ekip paylaşımı, kurumsal yetkilendirme, yedekleme ve üretim dağıtımı içermez. Gerçek öğrenci, müşteri veya hassas şirket verisi yükleme.
 
 GitHub'a göndermeden önce `assistant.sqlite3` içindeki yerel verileri ve `.env` dosyalarını depoya eklemediğini kontrol et. `.gitignore` bunları dışlar; daha önce Git ile izlemeye alındılarsa dosyayı depodan ayrıca çıkarmak gerekir. API anahtarı hiçbir zaman kaynak dosyalara yazılmamalıdır.
 
 ## Araştırma eşleştirmesi ve kontroller
 
-Yedi adım, yedi ayrı yapay zekâ modeli değildir; tek bir istekte sırayla çalışan doğrulama, şema getirme, yönlendirme, SQL üretme, denetleme, yürütme ve sonuç kontrol fonksiyonlarıdır. Makalelerde geçen çoklu SQL adayı seçme, otomatik öz-düzeltme, vector RAG ve kamu benchmark skorları bu prototipte uygulanmış/ölçülmüş değildir. Anahtarsız demo modu sayım, toplam/ortalama, kategoriye göre özetleme, sayı filtresi ve sıralama gibi belli kalıpları destekler; anlamadığı isteği sessizce başka sorguya çevirmek yerine reddeder. Kaynakların her biri ve uygulamadaki gerçek karşılığı [araştırma eşleştirme notunda](RESEARCH_ALIGNMENT.md) açıklanır.
+Yedi adım, yedi ayrı yapay zekâ modeli değildir; tek bir istekte sırayla çalışan doğrulama, şema getirme, yönlendirme, SQL üretme, denetleme, yürütme ve sonuç kontrol fonksiyonlarıdır. Makalelerde geçen çoklu SQL adayı seçme, otomatik öz-düzeltme, vector RAG ve kamu benchmark skorları bu prototipte uygulanmış/ölçülmüş değildir. Anahtarsız demo modu belli kalıpları destekler ve sorudaki her sözcüğün SQL'de bir karşılığını arar (`demo_query.py`). Karşılığı bulunmayan bir sözcük kalırsa isteği reddeder ve o sözcüğü gösterir. Olumsuz koşullar ("olmayan", "dışındaki"), tarih ifadeleri ("ocak ayında"), birden fazla sütuna göre gruplama ve tablolar arası birleştirme desteklenmez. Bu yöntem kural tabanlıdır; her olası soruda doğruluk garantisi vermez, bu yüzden açıklamayı ve SQL'i kontrol et. Kaynakların her biri ve uygulamadaki gerçek karşılığı [araştırma eşleştirme notunda](RESEARCH_ALIGNMENT.md) açıklanır.
 
-Çevrimdışı regresyon kontrolleri için `python -m unittest discover -s tests -v` çalıştır. 14 test; on başlangıç alanını, 28 konuya özel örnek soruyu, Türkçe/İngilizce sorguları, aynı klasörde birden fazla kaynağı, yinelenen klasör adlarını, gruplamayı, içe aktarma/silmeyi, salt okunur SQL sınırını, alanlar arası veri yalıtımını ve HTTP uçlarını kontrol eder. Bunlar küçük işlev regresyonlarıdır; Spider/BIRD/EHRSQL/TURSpider doğruluk skoru değildir. Uygulama veritabanının yerini `DATABASE_PATH` ortam değişkeniyle ayarlayabilirsin; boş bir yol ilk açılışta örnek çalışma alanlarını oluşturur.
+Çevrimdışı regresyon kontrolleri için `python -m unittest discover -s tests -v` çalıştır. 28 test; on başlangıç alanını, arayüzdeki 80 örnek soruyu, beklenen sonucu yazılı 40 Türkçe/İngilizce demo sorusunu, reddedilmesi gereken 16 soruyu, 100.000 satırlık veride gruplamayı ve alt sorguları, Türkçe/İngilizce sorguları, aynı klasörde birden fazla kaynağı, yinelenen klasör adlarını, gruplamayı, içe aktarma/silmeyi, salt okunur SQL sınırını, alanlar arası veri yalıtımını ve HTTP uçlarını kontrol eder. Bunlar küçük işlev regresyonlarıdır; Spider/BIRD/EHRSQL/TURSpider doğruluk skoru değildir. Uygulama veritabanının yerini `DATABASE_PATH` ortam değişkeniyle ayarlayabilirsin; boş bir yol ilk açılışta örnek çalışma alanlarını oluşturur.
 
 ## Kısa demo akışı
 
