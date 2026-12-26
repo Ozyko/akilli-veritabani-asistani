@@ -35,7 +35,7 @@ Bu not, verilen makale ve sunumların önerilerini prototipte gerçekten bulunan
 
 ## Bilinen akademik ve ürün sınırları
 
-Bu bir ders prototipidir; kaynaklardaki yöntemlerin tam uygulaması veya kamu benchmark'larında yarışan sistem değildir. Demo SQL kalıpları basittir. LLM modu bir SQL adayı üretir, hata veya boş sonuçta bir kez düzeltme ister; alternatif aday karşılaştırması yapmaz. RAG yalnızca çalışma alanı şeması/açıklaması üzerinde sözlüksel aramadır. Grafiklerde metrik otomatik seçilir. Kimlik doğrulama, ekip yetkilendirmesi, gizlilik denetimi ve üretim dağıtımı yoktur. LLM etkinleştirilirse soru ve seçili alanın şema/açıklaması sağlayıcıya gider.
+Bu bir ders prototipidir; kaynaklardaki yöntemlerin tam uygulaması veya kamu benchmark'larında yarışan sistem değildir. Demo modu kural tabanlıdır; tablo birleştirmeyi ve bilmediği ifadeleri çözemez, bu soruları reddeder. LLM modu bir SQL adayı üretir, hata veya boş sonuçta bir kez düzeltme ister; alternatif aday karşılaştırması yapmaz. RAG yalnızca çalışma alanı şeması/açıklaması üzerinde sözlüksel aramadır. Grafiklerde metrik otomatik seçilir. Kimlik doğrulama, ekip yetkilendirmesi, gizlilik denetimi ve üretim dağıtımı yoktur. LLM etkinleştirilirse soru ve seçili alanın şema/açıklaması sağlayıcıya gider.
 
 ## Tekrarlanabilir yerel kontrol
 
