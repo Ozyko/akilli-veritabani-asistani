@@ -55,9 +55,11 @@ class EvaluationTests(unittest.TestCase):
             with self.subTest(answer=answer), patch.object(app, "model_completion", return_value=answer):
                 self.assertEqual(olc.judge(question, wid, "llm")["sonuc"], expected)
 
-    def test_demo_mode_never_answers_wrongly_on_the_set(self):
-        outcomes = Counter(olc.judge(q, self.ids[q["alan"]], "demo")["sonuc"] for q in self.questions)
-        self.assertEqual((outcomes["yanlis"], outcomes["hata"]), (0, 0))
+    def test_demo_mode_never_answers_wrongly_on_any_set(self):
+        for path in sorted(olc.HERE.glob("sorular*.json")):
+            outcomes = Counter(olc.judge(q, self.ids[q["alan"]], "demo")["sonuc"] for q in olc.load_questions(path.stem))
+            with self.subTest(path.stem):
+                self.assertEqual((outcomes["yanlis"], outcomes["hata"]), (0, 0))
 
 
 if __name__ == "__main__":

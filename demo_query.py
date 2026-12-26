@@ -15,15 +15,17 @@ GONE = "_"  # placeholder for a word that has been accounted for
 NUM = r"-?\d+(?:\.\d+)?"
 
 FILLERS = set("""
-bir ve ile icin bana lutfen nedir ne kadar var mi mu olan olarak sahip alan ait icinde icindeki bulunan hangi hangisi hangileri hangileridir kim kimler kimdir
+bir ve ile icin bana lutfen nedir ne kadar var mi mu olan olarak sahip alan ait icinde icindeki bulunan hangi hangisi hangileri kim kimler kimin kimlerin neresi nerede nereden nereye neyi olanlar olanlari olanlarin oldugu
 tum tumu butun hepsi hepsini sadece yalnizca hesapla hesaplayip birlikte beraber bul ver soyle neler nelerdir de da veri verisi verileri verilerini
 the a an of in on for from with is are was were me please what which who have has there that all only
 calculate compute find give tell do does i we and data
 """.split())
 LIST_WORDS = {"goster", "listele", "getir", "sirala", "liste", "show", "list", "display"}
 RECORD_WORDS = {"kayit", "kayd", "satir", "record", "row", "entry"}
+# "kaçtır", "hangisiydi", "ne kadardı": the ending adds nothing to the question word.
+QUESTION_ENDING = re.compile(r"(kac|kadar|kim|kimler|ne|neler|hangisi|hangileri|neresi|nerede)(?:y?di|ti|dir|tir|ydi)")
 MEASURE_WORDS = {"sayi", "miktar", "tutar", "deger", "adet", "number", "amount", "value"}
-SOLD_WORDS = {"satan", "satilan", "satildi"}  # only next to a column that counts sold items
+SOLD_WORDS = {"satan", "satilan", "satildi", "satilmis", "satmis", "satti"}  # only next to a column that counts sold items
 ENGLISH_HINTS = {"the", "in", "from", "with", "is", "are", "show", "list", "which", "who", "that", "how", "do", "does", "of",
                  "by", "count", "have", "has", "students", "and", "or", "all", "average", "total"}
 COUNTABLE_PARTS = {"tickets", "copies", "attendees", "units", "quantity", "bilet", "kopya", "katilimci", "adet", "miktar"}
@@ -31,9 +33,17 @@ COUNTABLE_PARTS = {"tickets", "copies", "attendees", "units", "quantity", "bilet
 CONTEXT_VERBS = {
     "yasayan": {"city", "sehir", "il"}, "yasiyor": {"city", "sehir", "il"}, "oturan": {"city", "sehir", "il"}, "oturuyor": {"city", "sehir", "il"},
     "okuyan": {"department", "bolum", "grade", "sinif"}, "okuyor": {"department", "bolum", "grade", "sinif"},
+    "satilan": {"price", "fiyat"}, "satilmis": {"price", "fiyat"},
+    "toplayan": {"points", "puan"}, "toplamis": {"points", "puan"}, "topladi": {"points", "puan"},
+    "katilan": {"attendees", "katilimci"}, "katildi": {"attendees", "katilimci"}, "katilmis": {"attendees", "katilimci"},
+    "almis": {"gpa", "rainfall"}, "geliyor": {"city", "sehir", "il"}, "gelen": {"city", "sehir", "il"},
+    "getirmis": {"revenue", "income", "gelir", "ciro"}, "getirdi": {"revenue", "income", "gelir", "ciro"}, "ayrilan": {"budget", "butce"}, "ayrilmis": {"budget", "butce"},
+    "mucadele": {"league", "lig"}, "ediyor": {"league", "lig"}, "eden": {"league", "lig"}, "oynayan": {"league", "lig"}, "oynuyor": {"league", "lig"},
+    "elde": {"revenue", "income", "gelir", "ciro"}, "ettik": {"revenue", "income", "gelir", "ciro"}, "etmis": {"revenue", "income", "gelir", "ciro"},
+    "etti": {"revenue", "income", "gelir", "ciro"}, "edilen": {"revenue", "income", "gelir", "ciro"},
     "getiren": {"revenue", "income", "gelir", "ciro"}, "saglayan": {"revenue", "income", "gelir", "ciro"},
 }
-EVENT_VERBS = {"yapilmis", "yapildi", "yapilan", "gerceklesen", "gerceklesti"}  # sales and events "take place"
+EVENT_VERBS = {"yapilmis", "yapildi", "yapilan", "gerceklesen", "gerceklesti", "verilmis", "verildi", "verilen", "duzenlenen", "duzenlenmis"}  # sales, events, shipments
 MONTHS = {name: number for number, names in enumerate((
     "ocak january", "subat february", "mart march", "nisan april", "mayis may", "haziran june", "temmuz july",
     "agustos august", "eylul september", "ekim october", "kasim november", "aralik december"), 1) for name in names.split()}
@@ -47,7 +57,7 @@ COLUMN_SYNONYMS = {
     "budget": {"butce"},
     "profit": {"kar", "kazanc"},
     "price": {"fiyat", "ucret", "priced"},
-    "units": {"adet", "miktar", "quantity", "qty"},
+    "units": {"adet", "miktar", "birim", "quantity", "qty"},
     "quantity": {"adet", "miktar", "units", "qty"},
     "region": {"bolge", "yore"},
     "city": {"sehir", "sehr", "il"},
@@ -70,6 +80,7 @@ COLUMN_SYNONYMS = {
     "temperature": {"sicaklik", "derece"},
     "rainfall": {"yagis", "yagmur"},
     "tickets": {"bilet"},
+    "sold": {"satis"},
     "points": {"puan", "skor"},
     "wins": {"galibiyet"},
     "league": {"lig"},
@@ -79,7 +90,7 @@ COLUMN_SYNONYMS = {
     "event": {"etkinlik"},
     "copies": {"kopya", "copy"},
     "rating": {"puan", "degerlendirme"},
-    "attendees": {"katilimci", "participant"},
+    "attendees": {"katilimci", "katilim", "kisi", "participant"},
     "delivery": {"teslimat", "teslim"},
     "distance": {"mesafe", "tasinan"},
     "km": {"kilometre"},
@@ -98,7 +109,7 @@ ENTITY_GROUPS = [
     {"kitap", "book"},
     {"takim", "team"},
     {"etkinlik", "event"},
-    {"gonderi", "shipment"},
+    {"gonderi", "sevkiyat", "shipment"},
     {"gozlem", "observation"},
 ]
 VALUE_SYNONYMS = {
@@ -115,7 +126,9 @@ VALUE_SYNONYMS = {
     "science fiction": ["bilim kurgu", "sci fi"],
     "fiction": ["kurgu"],
     "history": ["tarih"],
-    "mystery": ["polisiye"],
+    "mystery": ["polisiye", "gizem"],
+    "west": ["bati"], "east": ["dogu"], "north": ["kuzey"], "south": ["guney"], "aegean": ["ege"], "coast": ["sahil", "kiyi"], "central": ["merkez"],
+    "subscriptions": ["abonelik"], "services": ["hizmet"], "consulting": ["danismanlik"], "first": ["birinci"],
     "conference": ["konferans"],
     "workshop": ["atolye"],
 }
@@ -130,7 +143,7 @@ NEGATED_SYNONYMS = {
 SUPERLATIVE_COLUMNS = {
     "pahali": ("price", "DESC"), "ucuz": ("price", "ASC"), "yeni": ("year", "DESC"), "eski": ("year", "ASC"),
     "karli": ("kar", "DESC"), "sicak": ("temperature", "DESC"), "soguk": ("temperature", "ASC"), "yagisli": ("rainfall", "DESC"),
-    "kalabalik": ("attendees", "DESC"),
+    "kalabalik": ("attendees", "DESC"), "hizli": ("days", "ASC"), "yavas": ("days", "DESC"),
     "most expensive": ("price", "DESC"), "cheapest": ("price", "ASC"), "newest": ("year", "DESC"), "oldest": ("year", "ASC"),
 }
 SUFFIXES = ("lar", "ler", "i", "u", "si", "su", "yi", "yu", "e", "a", "ye", "ya", "ne", "na", "ni", "nu",
@@ -178,6 +191,8 @@ def tokenize(text: str) -> list[tuple[str, str]]:
     out: list[tuple[str, str]] = []
     for original in re.findall(pattern, text):
         word = normalize(original)
+        if question_word := QUESTION_ENDING.fullmatch(word):
+            word = question_word.group(1)
         match = re.fullmatch(r"(-?\d+(?:[.,]\d+)*)([a-z]*)", word)
         if match and (not match.group(2) or match.group(2) in SUFFIXES):
             word = clean_number(match.group(1))
@@ -476,8 +491,8 @@ COMPARISONS = [
     (rf"between ({NUM}) and ({NUM})", "BETWEEN"),
     (rf"(?:en az|at least|>=) ({NUM})", ">="),
     (rf"(?:en fazla|en cok|at most|<=) ({NUM})", "<="),
-    (rf"({NUM}) (?:ve|veya) (?:uzeri\w*|ustu\w*)", ">="),
-    (rf"({NUM}) (?:ve|veya) alti\w*", "<="),
+    (rf"({NUM}) (?:ve|veya)(?: daha)? (?:uzeri\w*|ustu\w*|yuksek|fazla|buyuk|cok)", ">="),
+    (rf"({NUM}) (?:ve|veya)(?: daha)? (?:alti\w*|dusuk|az|kucuk)", "<="),
     (rf"({NUM}){FROM} (?:uzeri\w*|ustu\w*|fazla|buyuk|yuksek|cok|pahali|gecen\w*|asan\w*)", ">"),
     (rf"({NUM}){FROM} (?:alti\w*|az|kucuk|dusuk|ucuz)", "<"),
     (rf"(?:(?:greater|more|higher|bigger|larger) than|above|over|exceeding|>) ({NUM})", ">"),
@@ -511,6 +526,10 @@ class NumberFilter:
 
 def read_number_filters(q: Question, numeric: list[Column], entities: set[str]) -> list[NumberFilter]:
     filters = []
+    # "ortalama sıcaklığın üzerinde" -> "sıcaklığın ortalama üzerinde"
+    if (found := q.find(rf"ortalama \w+ (?:uzeri\w*|ustu\w*|alti\w*)")) and any(c.matches(q.words[found[1] + 1]) for c in numeric):
+        for items in (q.words, q.originals):
+            items[found[1]], items[found[1] + 1] = items[found[1] + 1], items[found[1]]
     for pattern, operator in AVERAGE_COMPARISONS:
         while found := q.pop(pattern):
             column = q.column_at(found[1] - 1, -1, numeric) or q.column_at(found[2], 1, numeric)
@@ -633,6 +652,7 @@ def build(question: str, schemas: list[dict], distinct_values, value_range, is_u
         raise ValueError("Seçilen veri kümesinde alan bulunamadı.")
     entities = entity_words(item, columns)
     q = Question(question)
+    question_words = list(q.words)
     asked_average = any(re.fullmatch(r"ortalama\w*|average|avg|mean", w) for w in q.words)
     entity_column = next((c for c in columns if not c.numeric and not c.is_id and c.parts and set(c.parts) <= entities), None)
 
@@ -642,6 +662,15 @@ def build(question: str, schemas: list[dict], distinct_values, value_range, is_u
         if len(label) > 1 and q.words[i:i + len(label)] == label:
             q.take(*range(i, i + len(label)))
             named = True
+    if found := q.find(r"kac (?:adet|tane) \w+"):  # "kaç adet sipariş" counts orders, not units
+        if stems(q.words[found[2] - 1]) & entities:
+            q.take(found[1] + 1)
+    if found := q.find(rf"{NUM} veya(?= (?:daha|uzeri\w*|ustu\w*|alti\w*|yuksek|fazla|buyuk|cok|dusuk|az|kucuk)(?!\S))"):
+        q.words[found[2] - 1] = "ve"  # "4.6 veya daha yüksek" is one condition, not an alternative
+    while found := q.find(r"hangi(?:si)?(?: \w+)? daha (?:fazla|cok|yuksek|buyuk|az|dusuk|kucuk)"):  # "hangisi daha fazla gelir" ranks the rows
+        q.words[found[2] - 2] = "en"
+    if any("sold" not in c.parts and c.matches("units") for c in columns) and not any(c.matches("urun") for c in columns):
+        q.pop(r"urun\w*")  # "kaç adet ürün": the units column already counts products
     columns = add_computed_columns(q, columns)
     numeric = [c for c in columns if c.numeric and not c.is_id]
     unique = lambda c: not c.derived and is_unique(table, c.name)
@@ -696,7 +725,7 @@ def build(question: str, schemas: list[dict], distinct_values, value_range, is_u
     for verb, needed in CONTEXT_VERBS.items():
         if parts & needed:
             q.pop(verb)
-    if entities & {"satis", "etkinlik"}:
+    if entities & {"satis", "etkinlik", "gonderi"}:
         q.pop("|".join(sorted(EVENT_VERBS)))
 
     # 3. What to compute.
@@ -705,7 +734,11 @@ def build(question: str, schemas: list[dict], distinct_values, value_range, is_u
     average = bool(q.pop(r"ortalama\w*|average|avg|mean"))
     counted = q.pop(r"kac|how many|number of|count|sayisi\w*|sayilar\w*|adetleri\w*")
     count = bool(counted)
+    if counted and counted[0].group(0) != "kac":
+        q.pop("kac")  # "kitapların sayısı kaç?"
     different = bool(q.pop(r"farkli|distinct|unique|different"))
+    if total and average and any(c.matches("gpa") for c in numeric) and "not" in question_words:
+        average = False  # "not ortalamalarının toplamı": the column itself is a grade average
     if total and average:
         reject("toplam ve ortalama aynı anda istenmiş.")
 
@@ -788,8 +821,8 @@ def build(question: str, schemas: list[dict], distinct_values, value_range, is_u
         hits = {n: h for n, h in leftover_columns(columns).items()
                 if not all(stems(q.words[i]) & entities for i in h[1])}
         value_of = next(iter(hits.values())) if len(hits) == 1 else None
-        if value_of and value_of[0].numeric and counted[0].group(0) == "kac" and max(value_of[1]) < counted[1]:
-            # "Zeynep Kaya'nın notu kaç?" asks for the value in a row, not for a number of rows.
+        if value_of and value_of[0].numeric and not different:
+            # "Zeynep Kaya'nın notu kaç?", "Anka'nın kaç galibiyeti var?" ask for the value in a row, not for a number of rows.
             if not (value_filters or number_filters or date_filters):
                 reject(f"\"{value_of[0].name}\" değeri hangi kayıt için isteniyor? Toplam mı, ortalama mı istediğini belirt.")
             count = False
@@ -810,6 +843,8 @@ def build(question: str, schemas: list[dict], distinct_values, value_range, is_u
                 hits = [entity_column]
             if len(hits) == 1:
                 q.take(i)
+                if i + 1 < len(q.words) and q.words[i + 1] != GONE and hits[0].numeric and stems(q.words[i + 1]) & MEASURE_WORDS:
+                    q.take(i + 1)  # "yağış miktarı"
                 if hits[0] not in projection:
                     projection.append(hits[0])
 
