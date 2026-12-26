@@ -1,0 +1,502 @@
+[
+ {
+  "id": "bagimsiz-01",
+  "alan": "Öğrenciler",
+  "zorluk": "kolay",
+  "soru": "Ankara'da okuyan kaç öğrenci var?",
+  "sql": "SELECT COUNT(*) FROM {t} WHERE city='Ankara'",
+  "uretilen_sql": "SELECT COUNT(*) AS \"kayit_sayisi\" FROM \"dataset_ornek_ogrenciler_verisi\" WHERE \"city\" = 'Ankara'",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "bagimsiz-02",
+  "alan": "Öğrenciler",
+  "zorluk": "kolay",
+  "soru": "Bilgisayar Mühendisliği okuyan bir öğrencinin adı nedir?",
+  "sql": "SELECT name FROM {t} WHERE department='Bilgisayar Muhendisligi'",
+  "uretilen_sql": "SELECT \"name\" FROM \"dataset_ornek_ogrenciler_verisi\" WHERE \"department\" = 'Bilgisayar Muhendisligi'",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "bagimsiz-03",
+  "alan": "Öğrenciler",
+  "zorluk": "orta",
+  "soru": "En yüksek not ortalamasına sahip öğrenci hangi şehirden?",
+  "sql": "SELECT city FROM {t} ORDER BY gpa DESC LIMIT 1",
+  "uretilen_sql": "SELECT \"city\", \"gpa\" FROM \"dataset_ornek_ogrenciler_verisi\" WHERE \"gpa\" = (SELECT MAX(\"gpa\") FROM \"dataset_ornek_ogrenciler_verisi\")",
+  "saniye": 0.0,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "bagimsiz-04",
+  "alan": "Öğrenciler",
+  "zorluk": "orta",
+  "soru": "11. sınıfta okuyan öğrencilerden not ortalaması 3.0'dan yüksek olanların isimleri nelerdir?",
+  "sql": "SELECT name FROM {t} WHERE grade=11 AND gpa>3",
+  "uretilen_sql": null,
+  "saniye": 0.02,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-05",
+  "alan": "Öğrenciler",
+  "zorluk": "zor",
+  "soru": "İstanbul'da okuyan ve Bilgisayar Mühendisliği bölümünde olan öğrencilerin not ortalamalarının toplamı kaçtır?",
+  "sql": "SELECT SUM(gpa) FROM {t} WHERE city='Istanbul' AND department='Bilgisayar Muhendisligi'",
+  "uretilen_sql": null,
+  "saniye": 0.02,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-06",
+  "alan": "Araçlar",
+  "zorluk": "kolay",
+  "soru": "En pahalı araba ne kadar?",
+  "sql": "SELECT MAX(price) FROM {t}",
+  "uretilen_sql": "SELECT * FROM \"dataset_ornek_araclar_verisi\" WHERE \"price\" = (SELECT MAX(\"price\") FROM \"dataset_ornek_araclar_verisi\")",
+  "saniye": 0.0,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "bagimsiz-07",
+  "alan": "Araçlar",
+  "zorluk": "kolay",
+  "soru": "Ankara'da satılan arabalar hangileri?",
+  "sql": "SELECT car_id FROM {t} WHERE city='Ankara'",
+  "uretilen_sql": null,
+  "saniye": 0.02,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-08",
+  "alan": "Araçlar",
+  "zorluk": "orta",
+  "soru": "2022 model Toyota Corolla'nın fiyatı ne kadar?",
+  "sql": "SELECT price FROM {t} WHERE year=2022 AND brand='Toyota' AND model='Corolla'",
+  "uretilen_sql": "SELECT \"price\" FROM \"dataset_ornek_araclar_verisi\" WHERE \"brand\" = 'Toyota' AND \"model\" = 'Corolla' AND \"year\" = 2022",
+  "saniye": 0.01,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "bagimsiz-09",
+  "alan": "Araçlar",
+  "zorluk": "orta",
+  "soru": "Elektrikli arabaların markaları nelerdir?",
+  "sql": "SELECT brand FROM {t} WHERE fuel='Electric'",
+  "uretilen_sql": "SELECT \"brand\" FROM \"dataset_ornek_araclar_verisi\" WHERE \"fuel\" = 'Electric'",
+  "saniye": 0.0,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "bagimsiz-10",
+  "alan": "Araçlar",
+  "zorluk": "zor",
+  "soru": "Fiyatı 1 milyon TL'den fazla olan ve İstanbul'da satılan arabalar hangileri?",
+  "sql": "SELECT car_id FROM {t} WHERE price>1000000 AND city='Istanbul'",
+  "uretilen_sql": null,
+  "saniye": 0.0,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-11",
+  "alan": "Satışlar",
+  "zorluk": "kolay",
+  "soru": "En yüksek geliri hangi bölgede elde ettik?",
+  "sql": "SELECT region FROM {t} GROUP BY region ORDER BY SUM(revenue) DESC LIMIT 1",
+  "uretilen_sql": null,
+  "saniye": 0.02,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-12",
+  "alan": "Satışlar",
+  "zorluk": "kolay",
+  "soru": "Kaç adet sipariş verilmiş?",
+  "sql": "SELECT COUNT(*) FROM {t}",
+  "uretilen_sql": null,
+  "saniye": 0.02,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-13",
+  "alan": "Satışlar",
+  "zorluk": "orta",
+  "soru": "Hangi kategoride toplamda kaç adet ürün satıldı?",
+  "sql": "SELECT category,SUM(units) FROM {t} GROUP BY category",
+  "uretilen_sql": null,
+  "saniye": 0.0,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-14",
+  "alan": "Satışlar",
+  "zorluk": "orta",
+  "soru": "Marmara bölgesindeki siparişlerin toplam geliri ne kadar?",
+  "sql": "SELECT SUM(revenue) FROM {t} WHERE region='Marmara'",
+  "uretilen_sql": "SELECT SUM(\"revenue\") AS \"sum_revenue\" FROM \"dataset_ornek_satislar_verisi\" WHERE \"region\" = 'Marmara'",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "bagimsiz-15",
+  "alan": "Satışlar",
+  "zorluk": "zor",
+  "soru": "2025 Ocak ayında, en az 20 birim ürün satılan kategoriler hangileriydi?",
+  "sql": "SELECT category FROM {t} WHERE order_date LIKE '2025-01%' GROUP BY category HAVING SUM(units)>=20",
+  "uretilen_sql": null,
+  "saniye": 0.0,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-16",
+  "alan": "İklim",
+  "zorluk": "kolay",
+  "soru": "Nairobi'deki sıcaklık kaç derece?",
+  "sql": "SELECT temperature_c FROM {t} WHERE city='Nairobi'",
+  "uretilen_sql": "SELECT COUNT(DISTINCT \"temperature_c\") AS \"farkli_temperature_c\" FROM \"dataset_ornek_iklim_verisi\" WHERE \"city\" = 'Nairobi'",
+  "saniye": 0.02,
+  "sonuc": "yanlis"
+ },
+ {
+  "id": "bagimsiz-17",
+  "alan": "İklim",
+  "zorluk": "kolay",
+  "soru": "Mombasa'da yağış miktarı ne kadar?",
+  "sql": "SELECT rainfall_mm FROM {t} WHERE city='Mombasa'",
+  "uretilen_sql": null,
+  "saniye": 0.02,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-18",
+  "alan": "İklim",
+  "zorluk": "orta",
+  "soru": "2025-01-04 tarihinde İzmir'deki sıcaklık kaçtı?",
+  "sql": "SELECT temperature_c FROM {t} WHERE city='Izmir' AND observation_date='2025-01-04'",
+  "uretilen_sql": null,
+  "saniye": 0.0,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-19",
+  "alan": "İklim",
+  "zorluk": "orta",
+  "soru": "Batı bölgesindeki şehir hangisi ve yağış miktarı ne kadar?",
+  "sql": "SELECT city,rainfall_mm FROM {t} WHERE region='West'",
+  "uretilen_sql": null,
+  "saniye": 0.02,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-20",
+  "alan": "İklim",
+  "zorluk": "zor",
+  "soru": "En yüksek sıcaklığın olduğu şehir neresidir?",
+  "sql": "SELECT city FROM {t} ORDER BY temperature_c DESC LIMIT 1",
+  "uretilen_sql": null,
+  "saniye": 0.0,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-21",
+  "alan": "Sinema",
+  "zorluk": "kolay",
+  "soru": "En çok bilet satılan film hangisi?",
+  "sql": "SELECT film FROM {t} ORDER BY tickets_sold DESC LIMIT 1",
+  "uretilen_sql": "SELECT * FROM \"dataset_ornek_sinema_verisi\" WHERE \"tickets_sold\" = (SELECT MAX(\"tickets_sold\") FROM \"dataset_ornek_sinema_verisi\")",
+  "saniye": 0.0,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "bagimsiz-22",
+  "alan": "Sinema",
+  "zorluk": "kolay",
+  "soru": "Drama türündeki filmlerden hangisi daha fazla gelir elde etmiş?",
+  "sql": "SELECT film FROM {t} WHERE genre='Drama' ORDER BY revenue DESC LIMIT 1",
+  "uretilen_sql": null,
+  "saniye": 0.0,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-23",
+  "alan": "Sinema",
+  "zorluk": "orta",
+  "soru": "Bilet satışı 1000'den fazla olan filmler nelerdir?",
+  "sql": "SELECT film FROM {t} WHERE tickets_sold>1000",
+  "uretilen_sql": null,
+  "saniye": 0.0,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-24",
+  "alan": "Sinema",
+  "zorluk": "orta",
+  "soru": "Geliri 200.000 TL'den düşük olan filmlerin türleri nelerdir?",
+  "sql": "SELECT DISTINCT genre FROM {t} WHERE revenue<200000",
+  "uretilen_sql": "SELECT \"film\", \"genre\" FROM \"dataset_ornek_sinema_verisi\" WHERE \"revenue\" < 200000",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "bagimsiz-25",
+  "alan": "Sinema",
+  "zorluk": "zor",
+  "soru": "Her türdeki filmlerin toplam gelirleri nelerdir?",
+  "sql": "SELECT genre,SUM(revenue) FROM {t} GROUP BY genre",
+  "uretilen_sql": "SELECT \"genre\", SUM(\"revenue\") AS \"sum_revenue\" FROM \"dataset_ornek_sinema_verisi\" GROUP BY \"genre\" ORDER BY \"sum_revenue\" DESC",
+  "saniye": 0.0,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "bagimsiz-26",
+  "alan": "Spor",
+  "zorluk": "kolay",
+  "soru": "Anka takımının kaç galibiyeti var?",
+  "sql": "SELECT wins FROM {t} WHERE team='Anka'",
+  "uretilen_sql": "SELECT COUNT(DISTINCT \"wins\") AS \"farkli_wins\" FROM \"dataset_ornek_spor_verisi\" WHERE \"team\" = 'Anka'",
+  "saniye": 0.0,
+  "sonuc": "yanlis"
+ },
+ {
+  "id": "bagimsiz-27",
+  "alan": "Spor",
+  "zorluk": "kolay",
+  "soru": "First liginde en çok puan toplayan takım hangisi?",
+  "sql": "SELECT team FROM {t} WHERE league='First' ORDER BY points DESC LIMIT 1",
+  "uretilen_sql": null,
+  "saniye": 0.0,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-28",
+  "alan": "Spor",
+  "zorluk": "orta",
+  "soru": "Premier ligindeki takımların toplam galibiyet sayısı kaçtır?",
+  "sql": "SELECT SUM(wins) FROM {t} WHERE league='Premier'",
+  "uretilen_sql": null,
+  "saniye": 0.02,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-29",
+  "alan": "Spor",
+  "zorluk": "orta",
+  "soru": "Puanları 20'den fazla olan takım hangisi ve hangi ligde mücadele ediyor?",
+  "sql": "SELECT team,league FROM {t} WHERE points>20",
+  "uretilen_sql": null,
+  "saniye": 0.0,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-30",
+  "alan": "Spor",
+  "zorluk": "zor",
+  "soru": "En az galibiyeti olan takımın adı nedir?",
+  "sql": "SELECT team FROM {t} WHERE wins=(SELECT MIN(wins) FROM {t})",
+  "uretilen_sql": "SELECT \"team\", \"wins\" FROM \"dataset_ornek_spor_verisi\" WHERE \"wins\" = (SELECT MIN(\"wins\") FROM \"dataset_ornek_spor_verisi\")",
+  "saniye": 0.0,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "bagimsiz-31",
+  "alan": "Finans",
+  "zorluk": "kolay",
+  "soru": "Ocak ayındaki gelir ne kadar?",
+  "sql": "SELECT revenue FROM {t} WHERE month='January'",
+  "uretilen_sql": "SELECT \"revenue\" FROM \"dataset_ornek_finans_verisi\" WHERE \"month\" = 'January'",
+  "saniye": 0.0,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "bagimsiz-32",
+  "alan": "Finans",
+  "zorluk": "kolay",
+  "soru": "Şubat ayında harcamalar ne kadar?",
+  "sql": "SELECT expenses FROM {t} WHERE month='February'",
+  "uretilen_sql": "SELECT \"expenses\" FROM \"dataset_ornek_finans_verisi\" WHERE \"month\" = 'February'",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "bagimsiz-33",
+  "alan": "Finans",
+  "zorluk": "orta",
+  "soru": "Subscriptions kategorisindeki toplam gelir nedir?",
+  "sql": "SELECT SUM(revenue) FROM {t} WHERE category='Subscriptions'",
+  "uretilen_sql": "SELECT SUM(\"revenue\") AS \"sum_revenue\" FROM \"dataset_ornek_finans_verisi\" WHERE \"category\" = 'Subscriptions'",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "bagimsiz-34",
+  "alan": "Finans",
+  "zorluk": "orta",
+  "soru": "Hangi ayda gelir en yüksek?",
+  "sql": "SELECT month FROM {t} ORDER BY revenue DESC LIMIT 1",
+  "uretilen_sql": "SELECT \"month\", \"revenue\" FROM \"dataset_ornek_finans_verisi\" WHERE \"revenue\" = (SELECT MAX(\"revenue\") FROM \"dataset_ornek_finans_verisi\")",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "bagimsiz-35",
+  "alan": "Finans",
+  "zorluk": "zor",
+  "soru": "Consulting kategorisindeki gelir, Subscriptions kategorisindeki gelirden ne kadar fazla veya eksik?",
+  "sql": "SELECT SUM(CASE WHEN category='Consulting' THEN revenue ELSE 0 END)-SUM(CASE WHEN category='Subscriptions' THEN revenue ELSE 0 END) FROM {t}",
+  "uretilen_sql": null,
+  "saniye": 0.0,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-36",
+  "alan": "Kütüphane",
+  "zorluk": "kolay",
+  "soru": "En çok kopyası olan kitap hangisi?",
+  "sql": "SELECT book FROM {t} ORDER BY copies DESC LIMIT 1",
+  "uretilen_sql": "SELECT * FROM \"dataset_ornek_kutuphane_verisi\" WHERE \"copies\" = (SELECT MAX(\"copies\") FROM \"dataset_ornek_kutuphane_verisi\")",
+  "saniye": 0.0,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "bagimsiz-37",
+  "alan": "Kütüphane",
+  "zorluk": "kolay",
+  "soru": "En düşük puanlı kitap hangisi?",
+  "sql": "SELECT book FROM {t} ORDER BY rating LIMIT 1",
+  "uretilen_sql": "SELECT * FROM \"dataset_ornek_kutuphane_verisi\" WHERE \"rating\" = (SELECT MIN(\"rating\") FROM \"dataset_ornek_kutuphane_verisi\")",
+  "saniye": 0.0,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "bagimsiz-38",
+  "alan": "Kütüphane",
+  "zorluk": "orta",
+  "soru": "Gizem türündeki kitapların sayısı kaç?",
+  "sql": "SELECT COUNT(*) FROM {t} WHERE genre='Mystery'",
+  "uretilen_sql": null,
+  "saniye": 0.02,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-39",
+  "alan": "Kütüphane",
+  "zorluk": "orta",
+  "soru": "Puanı 4.6 veya daha yüksek olan kitaplar nelerdir?",
+  "sql": "SELECT book FROM {t} WHERE rating>=4.6",
+  "uretilen_sql": null,
+  "saniye": 0.0,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-40",
+  "alan": "Kütüphane",
+  "zorluk": "zor",
+  "soru": "Bilim kurgu türündeki kitapların toplam kopyası kaç?",
+  "sql": "SELECT SUM(copies) FROM {t} WHERE genre='Science Fiction'",
+  "uretilen_sql": "SELECT SUM(\"copies\") AS \"sum_copies\" FROM \"dataset_ornek_kutuphane_verisi\" WHERE \"genre\" = 'Science Fiction'",
+  "saniye": 0.0,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "bagimsiz-41",
+  "alan": "Etkinlikler",
+  "zorluk": "kolay",
+  "soru": "En çok katılım olan etkinlik hangisidir?",
+  "sql": "SELECT event FROM {t} ORDER BY attendees DESC LIMIT 1",
+  "uretilen_sql": null,
+  "saniye": 0.0,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-42",
+  "alan": "Etkinlikler",
+  "zorluk": "kolay",
+  "soru": "Tasarım Atölyesi için ayrılan bütçe ne kadardır?",
+  "sql": "SELECT budget FROM {t} WHERE event='Tasarim Atolyesi'",
+  "uretilen_sql": null,
+  "saniye": 0.0,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-43",
+  "alan": "Etkinlikler",
+  "zorluk": "orta",
+  "soru": "Konferans türündeki etkinliklerin toplam katılımcı sayısı kaçtır?",
+  "sql": "SELECT SUM(attendees) FROM {t} WHERE event_type='Conference'",
+  "uretilen_sql": null,
+  "saniye": 0.02,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-44",
+  "alan": "Etkinlikler",
+  "zorluk": "orta",
+  "soru": "Bütçesi 40.000 TL'den fazla olan etkinlikler hangileridir?",
+  "sql": "SELECT event FROM {t} WHERE budget>40000",
+  "uretilen_sql": "SELECT * FROM \"dataset_ornek_etkinlikler_verisi\" WHERE \"budget\" > 40000",
+  "saniye": 0.0,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "bagimsiz-45",
+  "alan": "Etkinlikler",
+  "zorluk": "zor",
+  "soru": "Mezunlar Buluşması ve Kariyer Forumu'nun toplam bütçesi ne kadardır?",
+  "sql": "SELECT SUM(budget) FROM {t} WHERE event IN ('Mezunlar Bulusmasi','Kariyer Forumu')",
+  "uretilen_sql": null,
+  "saniye": 0.02,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-46",
+  "alan": "Lojistik",
+  "zorluk": "kolay",
+  "soru": "En hızlı teslimat yapılan sevkiyat hangisiydi?",
+  "sql": "SELECT shipment FROM {t} ORDER BY delivery_days LIMIT 1",
+  "uretilen_sql": null,
+  "saniye": 0.0,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-47",
+  "alan": "Lojistik",
+  "zorluk": "kolay",
+  "soru": "Anadolu Kargo ile kaç sevkiyat yapılmış?",
+  "sql": "SELECT COUNT(*) FROM {t} WHERE carrier='Anadolu Kargo'",
+  "uretilen_sql": null,
+  "saniye": 0.0,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-48",
+  "alan": "Lojistik",
+  "zorluk": "orta",
+  "soru": "Teslimat süresi 5 günden fazla olan sevkiyat var mı?",
+  "sql": "SELECT shipment FROM {t} WHERE delivery_days>5",
+  "uretilen_sql": null,
+  "saniye": 0.02,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-49",
+  "alan": "Lojistik",
+  "zorluk": "orta",
+  "soru": "En uzun mesafeli sevkiyatın taşıyıcısı kimdi?",
+  "sql": "SELECT carrier FROM {t} ORDER BY distance_km DESC LIMIT 1",
+  "uretilen_sql": null,
+  "saniye": 0.0,
+  "sonuc": "red"
+ },
+ {
+  "id": "bagimsiz-50",
+  "alan": "Lojistik",
+  "zorluk": "zor",
+  "soru": "\"In transit\" durumundaki sevkiyatların toplam mesafesi kaç km'dir?",
+  "sql": "SELECT SUM(distance_km) FROM {t} WHERE status='In transit'",
+  "uretilen_sql": null,
+  "saniye": 0.02,
+  "sonuc": "red"
+ }
+]
