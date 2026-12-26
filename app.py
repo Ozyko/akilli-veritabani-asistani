@@ -30,7 +30,7 @@ MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 MAX_REQUEST_BYTES = MAX_UPLOAD_BYTES * 2 + 100_000
 MAX_IMPORT_ROWS = 100_000
 QUERY_TIMEOUT_SECONDS = 10
-LLM_TIMEOUT_SECONDS = float(os.getenv("LLM_TIMEOUT", "25"))
+LLM_TIMEOUT_SECONDS = float(os.getenv("LLM_TIMEOUT", "90"))
 ALLOWED_PREFIX = "dataset_"
 SAMPLE_WORKSPACES = [
     ("Öğrenciler", "sample_students.csv", "Öğrenci, bölüm, not ve sınıf bilgileri"),
@@ -570,6 +570,7 @@ def model_completion(question: str, context: list[str], *, key=None, model=None,
         if e.code in (401,403): raise ValueError("API anahtarı kabul edilmedi. Google AI Studio'daki Gemini API anahtarını kontrol et.") from e
         try:
             error=json.loads(e.read().decode("utf-8","replace"))
+            if isinstance(error,list) and error: error=error[0]  # Google wraps the error object in a list
             detail=error.get("error",{}).get("message","") if isinstance(error,dict) else ""
         except (ValueError,AttributeError): detail=""
         if e.code==429:
@@ -578,6 +579,8 @@ def model_completion(question: str, context: list[str], *, key=None, model=None,
             raise RuntimeError(f"Seçilen model veya Gemini uç noktası bulunamadı (HTTP 404). Model kimliğini Google'ın güncel model listesinden doğrula. {detail}".strip()) from e
         if e.code==400:
             raise RuntimeError(f"Gemini isteğini kabul etmedi (HTTP 400). Modelin API uyumluluğunu kontrol et. {detail}".strip()) from e
+        if e.code==503:
+            raise RuntimeError(f"Model şu anda yoğun (HTTP 503). Biraz sonra tekrar dene veya başka bir model seç; sorgu çalıştırılmadı. {detail}".strip()) from e
         raise RuntimeError(f"LLM bağlantısı başarısız (HTTP {e.code}); sorgu çalıştırılmadı. {detail}".strip()) from e
     except (URLError,TimeoutError) as e:
         reason=getattr(e,"reason",e)

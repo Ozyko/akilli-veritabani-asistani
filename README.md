@@ -82,7 +82,7 @@ GitHub'a göndermeden önce `assistant.sqlite3` içindeki yerel verileri ve `.en
 
 Yedi adım, yedi ayrı yapay zekâ modeli değildir; tek bir istekte sırayla çalışan doğrulama, şema getirme, yönlendirme, SQL üretme, denetleme, yürütme ve sonuç kontrol fonksiyonlarıdır. Makalelerde geçen çoklu SQL adayı seçme, vector RAG ve kamu benchmark skorları bu prototipte uygulanmış/ölçülmüş değildir. Anahtarsız demo modu belli kalıpları destekler ve sorudaki her sözcüğün SQL'de bir karşılığını arar (`demo_query.py`). Karşılığı bulunmayan bir sözcük kalırsa isteği reddeder ve o sözcüğü gösterir. Olumsuz koşullar ("olmayan", "dışındaki"), tarih ifadeleri ("ocak ayında"), birden fazla sütuna göre gruplama ve tablolar arası birleştirme desteklenmez. Bu yöntem kural tabanlıdır; her olası soruda doğruluk garantisi vermez, bu yüzden açıklamayı ve SQL'i kontrol et. Kaynakların her biri ve uygulamadaki gerçek karşılığı [araştırma eşleştirme notunda](RESEARCH_ALIGNMENT.md) açıklanır.
 
-Çevrimdışı regresyon kontrolleri için `python -m unittest discover -s tests -v` çalıştır. 50 test; on başlangıç alanını, arayüzdeki 80 örnek soruyu, beklenen sonucu yazılı 70'ten fazla Türkçe/İngilizce demo sorusunu, reddedilmesi gereken 18 soruyu, 100.000 satırlık veride gruplamayı ve alt sorguları, Türkçe/İngilizce sorguları, aynı klasörde birden fazla kaynağı, yinelenen klasör adlarını, gruplamayı, içe aktarma/silmeyi, salt okunur SQL sınırını, alanlar arası veri yalıtımını, öz-düzeltme adımını, veritabanı tasarımını ve HTTP uçlarını kontrol eder. Arayüzdeki bütün panel ve düğmeler için `node tests/arayuz/dene.mjs` (Node 22+ ve Chrome/Edge) 54 adımı geçici bir veritabanıyla dener. Bunlar küçük işlev regresyonlarıdır; Spider/BIRD/EHRSQL/TURSpider doğruluk skoru değildir. Uygulama veritabanının yerini `DATABASE_PATH` ortam değişkeniyle ayarlayabilirsin; boş bir yol ilk açılışta örnek çalışma alanlarını oluşturur.
+Çevrimdışı regresyon kontrolleri için `python -m unittest discover -s tests -v` çalıştır. 51 test; on başlangıç alanını, arayüzdeki 80 örnek soruyu, beklenen sonucu yazılı 70'ten fazla Türkçe/İngilizce demo sorusunu, reddedilmesi gereken 18 soruyu, 100.000 satırlık veride gruplamayı ve alt sorguları, Türkçe/İngilizce sorguları, aynı klasörde birden fazla kaynağı, yinelenen klasör adlarını, gruplamayı, içe aktarma/silmeyi, salt okunur SQL sınırını, alanlar arası veri yalıtımını, öz-düzeltme adımını, veritabanı tasarımını ve HTTP uçlarını kontrol eder. Arayüzdeki bütün panel ve düğmeler için `node tests/arayuz/dene.mjs` (Node 22+ ve Chrome/Edge) 54 adımı geçici bir veritabanıyla dener. Bunlar küçük işlev regresyonlarıdır; Spider/BIRD/EHRSQL/TURSpider doğruluk skoru değildir. Uygulama veritabanının yerini `DATABASE_PATH` ortam değişkeniyle ayarlayabilirsin; boş bir yol ilk açılışta örnek çalışma alanlarını oluşturur.
 
 ## Türkçe Text-to-SQL ölçümü
 
@@ -104,7 +104,8 @@ python eval/olc.py --mod llm
 | Gemma + veri sözlüğü | 36 / 48 (%75,0) | 13 / 54 | 4 / 6 |
 | Gemma + veri sözlüğü + öz-düzeltme | 37 / 48 (%77,1) | 12 / 54 | 4 / 6 |
 | Gemma + veri sözlüğü + kategori değerleri (öz-düzeltme sonucu değiştirmedi) | 39 / 48 (%81,2) | 11 / 54 | 4 / 6 |
-| Gemini | henüz ölçülmedi | – | – |
+| Gemini 3.5 Flash-Lite + veri sözlüğü (ücretsiz kota) | 46 / 48 (%95,8) | 2 / 54 | 6 / 6 |
+| Gemini 4 Hydrogen (varsayılan) | tamamlanmadı: kota doldu; ilk 7 kolay sorunun 6'sı doğru | – | – |
 
 \* Kurallar bu setteki reddedilen sorular incelenerek genişletildi; tam puan bağımsız bir başarı ölçüsü değildir. Demo modunun genellemesi, kuralları görmeyen Gemma 3 12B'ye yazdırılan sorularla ölçüldü (doğru SQL'ler demo çalıştırılmadan önce yazılıp depoya eklendi):
 

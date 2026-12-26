@@ -52,6 +52,12 @@ class AssistantTests(unittest.TestCase):
                 with self.subTest(body=body), self.assertRaisesRegex(RuntimeError, message):
                     app.model_completion("hello", [], key="fake-test-key", model="gemini-4-hydrogen")
 
+    def test_busy_model_shows_googles_reason_from_a_list_body(self):
+        payload=BytesIO(b'[{"error":{"code":503,"message":"high demand"}}]')
+        error=app.HTTPError("https://example.invalid",503,"busy",{},payload)
+        with patch.object(app.urllib.request,"urlopen",side_effect=error), self.assertRaisesRegex(RuntimeError,"yoğun.*high demand"):
+            app.model_completion("soru",["Tablo: t"],key="k",model="m",base="https://example.invalid")
+
     def test_gemini_429_is_clear_and_never_retried(self):
         payload=BytesIO(b'{"error":{"message":"quota exhausted","status":"RESOURCE_EXHAUSTED"}}')
         error=app.HTTPError("https://example.invalid",429,"quota",{},payload)

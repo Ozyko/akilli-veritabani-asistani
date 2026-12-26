@@ -30,6 +30,7 @@ sys.path.insert(0, str(HERE.parent))
 import app
 
 OUTCOMES = ("dogru", "yanlis", "red", "hata")
+PROFILE = "auto"  # --profil fixes one analysis profile for every question
 LEVELS = ("kolay", "orta", "zor", "yanitlanamaz")
 
 
@@ -71,6 +72,10 @@ def gold_rows(item: dict, workspace_id: int) -> list[tuple]:
     return execute(item["sql"].replace("{t}", table), workspace_id)
 
 
+def profile_for(item: dict) -> str:
+    return app.detect_role_profile(item["soru"], item["alan"]) if PROFILE == "auto" else PROFILE
+
+
 def generate(item: dict, workspace_id: int, mode: str) -> str | None:
     """Return SQL, or None when the mode declines to answer."""
     if mode == "demo":
@@ -78,8 +83,7 @@ def generate(item: dict, workspace_id: int, mode: str) -> str | None:
             return app.demo_plan(item["soru"], workspace_id)["sql"]
         except ValueError:
             return None
-    profile = app.detect_role_profile(item["soru"], item["alan"])
-    text = app.model_completion(item["soru"], app.retrieve_context(item["soru"], workspace_id), role_profile=profile)
+    text = app.model_completion(item["soru"], app.retrieve_context(item["soru"], workspace_id), role_profile=profile_for(item))
     return None if text.strip() == "CANNOT_ANSWER" else text
 
 
@@ -91,7 +95,7 @@ def judge(item: dict, workspace_id: int, mode: str) -> dict:
         return {**record, "sonuc": "red", **({"sonuc_duzeltmeli": "red"} if mode == "llm" else {})}
     if mode == "llm":
         context = app.retrieve_context(item["soru"], workspace_id)
-        outcome = app.run_with_repair(item["soru"], context, sql, workspace_id, app.detect_role_profile(item["soru"], item["alan"]))
+        outcome = app.run_with_repair(item["soru"], context, sql, workspace_id, profile_for(item))
         record.update(score(item, workspace_id, outcome["first"]["sql"]), saniye=round(time.monotonic() - started, 2))
         record["duzeltme"] = outcome["repair"]
         record["sonuc_duzeltmeli"] = score(item, workspace_id, outcome["final"]["sql"])["sonuc"]
@@ -164,7 +168,10 @@ def main():
     parser.add_argument("--baglam", choices=("sema", "sozluk", "degerler"), default="sozluk",
                         help="Modele giden bağlam: yalnızca şema; + sütun sözlüğü (uygulamanın varsayılanı); + kategori değerleri")
     parser.add_argument("--sorular", choices=("sorular", "sorular_yeni", "sorular_bagimsiz", "sorular_bagimsiz2"), default="sorular", help="Soru seti: eval/<ad>.json")
+    parser.add_argument("--profil", choices=("auto", *app.LLM_ROLE_PROMPTS), default="auto", help="LLM analiz profili; auto uygulamadaki otomatik seçimdir")
     args = parser.parse_args()
+    global PROFILE
+    PROFILE = args.profil
     app.CONTEXT_OPTIONS.update(notes=args.baglam != "sema", share_values=args.baglam == "degerler")
     if args.adres:  # never forward a real key found in the environment to another address
         app.MODEL_CONFIG.update({"provider": "Yerel", "api_key": "yerel", "base_url": args.adres, "model": args.model or "yerel"})
@@ -206,6 +213,9 @@ def main():
         name += "-" + args.baglam
         model += {"sema": " (bağlam: yalnızca şema)", "sozluk": " (bağlam: şema + sütun sözlüğü)", "degerler": " (bağlam: şema + sütun sözlüğü + kategori değerleri)"}[args.baglam]
     name += args.sorular.removeprefix("sorular").replace("_", "-")
+    if args.mod == "llm" and PROFILE != "auto":
+        name += "-profil-" + PROFILE
+        model += f" (sabit profil: {PROFILE})"
     name += "-eksik" if stopped else ""
     text = report(records, len(questions), args.mod, model)
     (folder / f"{name}.md").write_text(text, encoding="utf-8")
