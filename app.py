@@ -44,6 +44,21 @@ SAMPLE_WORKSPACES = [
     ("Etkinlikler", "sample_events.csv", "Etkinlik, katılımcı ve bütçe bilgileri"),
     ("Lojistik", "sample_logistics.csv", "Gönderi, taşıyıcı, mesafe ve teslimat bilgileri"),
 ]
+# Column notes shipped with the sample files: unit, scale or meaning (data dictionary).
+SAMPLE_NOTES = {
+    "sample_students.csv": {"grade": "Sınıf düzeyi (9–12); ders notu değildir", "gpa": "Not ortalaması, 0–4 ölçeğinde", "department": "Bölüm adı, Türkçe harf kullanılmadan yazılı"},
+    "sample_cars.csv": {"fuel": "Yakıt türü, İngilizce yazılı", "price": "Araç fiyatı", "year": "Model yılı"},
+    "sample_sales.csv": {"revenue": "Siparişin geliri", "units": "Satılan adet", "order_date": "Sipariş tarihi, YYYY-AA-GG"},
+    "sample_climate.csv": {"temperature_c": "Sıcaklık, santigrat derece", "rainfall_mm": "Yağış, milimetre", "observation_date": "Gözlem tarihi, YYYY-AA-GG"},
+    "sample_cinema.csv": {"genre": "Film türü, İngilizce yazılı", "revenue": "Gişe geliri", "tickets_sold": "Satılan bilet sayısı"},
+    "sample_sports.csv": {"league": "Lig adı", "points": "Toplam puan", "wins": "Galibiyet sayısı"},
+    "sample_finance.csv": {"month": "Ay adı, İngilizce yazılı", "revenue": "Aylık gelir", "expenses": "Aylık gider"},
+    "sample_library.csv": {"genre": "Kitap türü, İngilizce yazılı", "copies": "Kopya sayısı", "rating": "Değerlendirme puanı"},
+    "sample_events.csv": {"event_type": "Etkinlik türü, İngilizce yazılı", "attendees": "Katılımcı sayısı", "budget": "Etkinlik bütçesi"},
+    "sample_logistics.csv": {"carrier": "Taşıyıcı firma, Türkçe harf kullanılmadan yazılı", "distance_km": "Mesafe, kilometre", "delivery_days": "Teslim süresi, gün", "status": "Gönderi durumu, İngilizce yazılı"},
+}
+# What may be added to the schema context sent to a model. Column values are data, so sharing them is opt-in.
+CONTEXT_OPTIONS = {"notes": True, "share_values": os.getenv("SHARE_COLUMN_VALUES", "") == "1"}
 MODEL_CONFIG = {
     "provider": os.getenv("LLM_PROVIDER", "Gemini" if os.getenv("GEMINI_API_KEY") else "OpenAI-compatible"),
     "api_key": os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY", ""),
@@ -90,6 +105,8 @@ def initialize_db():
         conn.execute("CREATE TABLE IF NOT EXISTS _workspaces (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, description TEXT NOT NULL DEFAULT '', deleted_at TEXT DEFAULT NULL)")
         conn.execute("CREATE TABLE IF NOT EXISTS _dataset_catalog (table_name TEXT PRIMARY KEY, label TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', row_count INTEGER NOT NULL DEFAULT 0, workspace_id INTEGER NOT NULL DEFAULT 1, deleted_at TEXT DEFAULT NULL)")
         conn.execute("CREATE TABLE IF NOT EXISTS _query_history (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, workspace_id INTEGER NOT NULL, workspace_name TEXT NOT NULL, question TEXT NOT NULL, role_profile TEXT NOT NULL, mode TEXT NOT NULL, result_json TEXT NOT NULL)")
+        conn.execute("CREATE TABLE IF NOT EXISTS _column_notes (table_name TEXT NOT NULL, column_name TEXT NOT NULL, note TEXT NOT NULL, PRIMARY KEY(table_name,column_name))")
+        conn.execute("CREATE TABLE IF NOT EXISTS _verified_queries (id INTEGER PRIMARY KEY AUTOINCREMENT, workspace_id INTEGER NOT NULL, question TEXT NOT NULL, sql TEXT NOT NULL, UNIQUE(workspace_id,question))")
         current={r[1] for r in conn.execute("PRAGMA table_info(_dataset_catalog)")}
         legacy_dataset_scope="workspace_id" not in current
         if legacy_dataset_scope:
@@ -113,6 +130,11 @@ def initialize_db():
                 if not has_any:
                     sample=(ROOT/filename).read_text(encoding="utf-8-sig")
                     import_csv(f"Örnek {name} Verisi",description,sample,ws_row["id"])
+                # An edited or cleared note is a stored row too, so it is never overwritten here.
+                table=conn.execute("SELECT table_name FROM _dataset_catalog WHERE workspace_id=? AND label=?",(ws_row["id"],f"Örnek {name} Verisi")).fetchone()
+                if table:
+                    conn.executemany("INSERT OR IGNORE INTO _column_notes VALUES(?,?,?)",[(table[0],c,n) for c,n in SAMPLE_NOTES[filename].items()])
+                    conn.commit()
 
 def workspaces():
     with closing(connect()) as conn:
@@ -156,10 +178,59 @@ def table_schema(table_name: str):
 
 def all_schemas(workspace_id=None):
     result = []
+    with closing(connect(readonly=True)) as conn:
+        notes = {(r[0],r[1]):r[2] for r in conn.execute("SELECT table_name,column_name,note FROM _column_notes")}
     for item in catalog(workspace_id):
-        cols = table_schema(item["table_name"])
+        cols = [{**c,"note":notes.get((item["table_name"],c["name"]),"")} for c in table_schema(item["table_name"])]
         result.append({**item, "columns": cols})
     return result
+
+def save_column_note(table_name: str, column_name: str, note: str):
+    note=" ".join(note.split())
+    if len(note)>160: raise ValueError("Sütun açıklaması en fazla 160 karakter olabilir.")
+    if table_name not in {d["table_name"] for d in catalog()} or column_name not in {c["name"] for c in table_schema(table_name)}:
+        raise ValueError("Bu sütun bulunamadı.")
+    with closing(connect()) as conn:
+        conn.execute("INSERT OR REPLACE INTO _column_notes VALUES(?,?,?)",(table_name,column_name,note)); conn.commit()
+    return {"saved":True,"note":note}
+
+def category_values(table_name: str, columns: list[dict]):
+    """Distinct values of repeating text columns (categories); columns that look like names are skipped."""
+    found={}
+    with closing(connect(readonly=True)) as conn:
+        for c in columns:
+            if (c["type"] or "TEXT").upper()!="TEXT": continue
+            name=quote_ident(c["name"]); total=conn.execute(f"SELECT COUNT({name}) FROM {quote_ident(table_name)}").fetchone()[0]
+            values=[str(r[0]) for r in conn.execute(f"SELECT DISTINCT {name} FROM {quote_ident(table_name)} WHERE {name} IS NOT NULL LIMIT 21")]
+            if 1<len(values)<=20 and len(values)<total and all(len(v)<=40 for v in values): found[c["name"]]=values
+    return found
+
+def verified_queries(workspace_id: int):
+    with closing(connect(readonly=True)) as conn:
+        return [dict(r) for r in conn.execute("SELECT id,question,sql FROM _verified_queries WHERE workspace_id=? ORDER BY id DESC",(workspace_id,))]
+
+def save_verified(question: str, sql: str, workspace_id: int):
+    """Keep a question-SQL pair the user confirmed; it later serves as an example for the model."""
+    question=" ".join(question.split())
+    if not question or len(question)>500: raise ValueError("Doğrulanacak soru 1–500 karakter olmalı.")
+    if workspace_id not in {w["id"] for w in workspaces()}: raise ValueError("Çalışma alanı bulunamadı.")
+    sql=validate_sql(sql); run_query(sql,workspace_id)
+    with closing(connect()) as conn:
+        conn.execute("INSERT OR REPLACE INTO _verified_queries(workspace_id,question,sql) VALUES(?,?,?)",(workspace_id,question,sql)); conn.commit()
+    return {"saved":True}
+
+def delete_verified(item_id: int):
+    with closing(connect()) as conn:
+        conn.execute("DELETE FROM _verified_queries WHERE id=?",(item_id,)); conn.commit()
+    return {"deleted":True}
+
+def run_manual(sql: str, question: str, workspace_id: int):
+    """Run SQL edited by the user under exactly the same limits as generated SQL."""
+    if workspace_id not in {w["id"] for w in workspaces()}: raise ValueError("Önce soldan bir konu klasörü seç.")
+    sql=validate_sql(sql[:10_000]); rows,columns,truncated=run_query(sql,workspace_id)
+    steps=[("SQL denetçisi","Kullanıcının düzenlediği SQL için tek ve salt okunur SELECT kuralı doğrulandı."),("Salt okunur yürütücü","Sorgu yalnızca seçili çalışma alanının tablolarında çalıştı."),("Sonuç denetçisi",f"{len(rows)} satır döndü; üst sınır {MAX_ROWS}.")]
+    return {"question":question[:500],"sql":sql,"rows":rows,"columns":columns,"count":len(rows),"truncated":truncated,"explanation":None,"repair":None,"warnings":filter_warnings(sql,workspace_id),"mode":"ELLE · düzenlenmiş SQL","context":[],
+            "workflow":[{"role":r,"status":"tamamlandı","detail":d} for r,d in steps],"role_profile":"analyst","resolved_role_profile":"analyst"}
 
 def delete_dataset(table_name: str):
     if not table_name.startswith(ALLOWED_PREFIX) or table_name not in {d["table_name"] for d in catalog(include_deleted=True)}:
@@ -167,6 +238,7 @@ def delete_dataset(table_name: str):
     with closing(connect()) as conn:
         conn.execute(f"DROP TABLE IF EXISTS {quote_ident(table_name)}")
         conn.execute("DELETE FROM _dataset_catalog WHERE table_name=?", (table_name,))
+        conn.execute("DELETE FROM _column_notes WHERE table_name=?", (table_name,))
         conn.commit()
     return {"deleted":True}
 
@@ -230,6 +302,8 @@ def purge_from_trash(kind: str, target):
             tables = [r["table_name"] for r in conn.execute("SELECT table_name FROM _dataset_catalog WHERE workspace_id=?", (wid,)).fetchall()]
             for t in tables:
                 conn.execute(f"DROP TABLE IF EXISTS {quote_ident(t)}")
+                conn.execute("DELETE FROM _column_notes WHERE table_name=?", (t,))
+            conn.execute("DELETE FROM _verified_queries WHERE workspace_id=?", (wid,))
             conn.execute("DELETE FROM _dataset_catalog WHERE workspace_id=?", (wid,))
             conn.execute("DELETE FROM _workspaces WHERE id=?", (wid,))
         elif kind == "source":
@@ -238,10 +312,31 @@ def purge_from_trash(kind: str, target):
                 raise ValueError("Geçersiz veri kaynağı.")
             conn.execute(f"DROP TABLE IF EXISTS {quote_ident(tname)}")
             conn.execute("DELETE FROM _dataset_catalog WHERE table_name=?", (tname,))
+            conn.execute("DELETE FROM _column_notes WHERE table_name=?", (tname,))
         else:
             raise ValueError("Geçersiz kalıcı silme türü.")
         conn.commit()
     return {"purged": True}
+
+def filter_warnings(sql: str, workspace_id: int):
+    """Report text filters whose value never occurs in the column: the usual cause of a wrong or empty answer.
+
+    Runs locally and needs no model; the values are shown to the user and sent nowhere.
+    """
+    pairs=[(m[1],m[2]) for m in re.finditer(r"""(\w+)"?\s*(?:=|==|<>|!=)\s*'((?:''|[^'])*)'""",sql)]
+    for m in re.finditer(r"""(?i)(\w+)"?\s+(?:not\s+)?in\s*\(((?:\s*'(?:''|[^'])*'\s*,?)+)\)""",sql):
+        pairs+=[(m[1],v) for v in re.findall(r"'((?:''|[^'])*)'",m[2])]
+    warnings=[]
+    used=[s for s in all_schemas(workspace_id) if re.search(rf"\b{re.escape(s['table_name'])}\b",sql)]
+    with closing(connect(readonly=True)) as conn:
+        for column,value in dict.fromkeys(pairs):
+            value=value.replace("''","'")
+            places=[(s["table_name"],c["name"]) for s in used for c in s["columns"] if c["name"].lower()==column.lower()]
+            if not places or any(conn.execute(f"SELECT 1 FROM {quote_ident(t)} WHERE {quote_ident(c)}=? LIMIT 1",(value,)).fetchone() for t,c in places): continue
+            table,name=places[0]
+            known=[str(r[0]) for r in conn.execute(f"SELECT DISTINCT {quote_ident(name)} FROM {quote_ident(table)} WHERE {quote_ident(name)} IS NOT NULL LIMIT 9")]
+            warnings.append({"column":name,"value":value,"known":known[:8],"more":len(known)>8})
+    return warnings
 
 def save_query_history(result: dict, workspace_id: int):
     workspace=next((w for w in workspaces() if w["id"]==workspace_id),None)
@@ -381,11 +476,18 @@ def retrieve_context(question: str, workspace_id: int):
     qtokens = tokens(question)
     docs = []
     for item in all_schemas(workspace_id):
-        names = ", ".join(f"{c['name']} ({c['type'] or 'TEXT'})" for c in item["columns"])
+        values = category_values(item["table_name"],item["columns"]) if CONTEXT_OPTIONS["share_values"] else {}
+        def described(c):
+            extra = [c["note"]] if c["note"] and CONTEXT_OPTIONS["notes"] else []
+            if c["name"] in values: extra.append("değerler: "+", ".join(values[c["name"]]))
+            return f"{c['name']} ({c['type'] or 'TEXT'}"+("; "+"; ".join(extra) if extra else "")+")"
+        names = ", ".join(described(c) for c in item["columns"])
         docs.append(f"Veri kümesi {item['label']} — tablo {item['table_name']}. Açıklama: {item['description'] or 'Açıklama girilmemiş.'} Alanlar: {names}. Satır sayısı: {item['row_count']}.")
     docs.append(f"Güvenlik kuralları: tek SELECT; yalnızca kayıtlı veri tabloları; en çok {MAX_ROWS} satır; veritabanı salt okunur.")
     ranked = sorted(((len(qtokens & tokens(doc)), doc) for doc in docs), key=lambda x:x[0], reverse=True)
-    return [doc for score, doc in ranked[:4] if score > 0] or docs[:min(3,len(docs))]
+    chosen = [doc for score, doc in ranked[:4] if score > 0] or docs[:min(3,len(docs))]
+    examples = sorted(((len(qtokens & tokens(v["question"])),v) for v in verified_queries(workspace_id)),key=lambda x:x[0],reverse=True)
+    return chosen+[f"Kullanıcının doğruladığı örnek — soru: {v['question']} SQL: {v['sql']}" for score,v in examples[:3] if score>0]
 
 def demo_plan(question: str, workspace_id: int):
     """Build SQL plus a plain-language explanation, or raise ValueError when unsure."""
@@ -587,8 +689,9 @@ def process(question: str, workspace_id: int, role_profile="analyst"):
     if repair:
         why="hata verdi" if repair["reason"]=="error" else "boş döndü"
         stage("Öz-düzeltme ajanı",f"İlk SQL {why}; modelden bir kez düzeltme istendi. "+("Düzeltilen SQL kullanıldı." if repair["applied"] else "Düzeltme kullanılmadı, ilk sonuç gösteriliyor."))
-    stage("Sonuç denetçisi",f"{len(rows)} satır döndü; üst sınır {MAX_ROWS}."+(" Sonucun devamı kesildi." if truncated else ""))
-    return {"question":question,"sql":sql,"rows":rows,"columns":columns,"count":len(rows),"truncated":truncated,"explanation":plan["explanation"] if plan else None,"repair":repair,"mode":mode,"context":context,"workflow":workflow,"role_profile":role_profile,"resolved_role_profile":resolved_profile,
+    warnings=filter_warnings(sql,workspace_id)
+    stage("Sonuç denetçisi",("Filtrede veride bulunmayan değer var; kullanıcı uyarıldı. " if warnings else "")+f"{len(rows)} satır döndü; üst sınır {MAX_ROWS}."+(" Sonucun devamı kesildi." if truncated else ""))
+    return {"question":question,"sql":sql,"rows":rows,"columns":columns,"count":len(rows),"truncated":truncated,"explanation":plan["explanation"] if plan else None,"repair":repair,"warnings":warnings,"mode":mode,"context":context,"workflow":workflow,"role_profile":role_profile,"resolved_role_profile":resolved_profile,
             "audit":{"read_only":True,"row_cap":MAX_ROWS,"returned_rows":len(rows),"workflow_stages":len(workflow),"role_profile":role_profile,"resolved_role_profile":resolved_profile}}
 
 class Handler(BaseHTTPRequestHandler):
@@ -620,7 +723,7 @@ class Handler(BaseHTTPRequestHandler):
             query=parse_qs(urlsplit(self.path).query)
             try: wid=int(query.get("workspace_id",["0"])[0])
             except ValueError: return self.reply({"error":"Geçersiz çalışma alanı kimliği."},400)
-            self.reply({"datasets":all_schemas(wid),"llm_configured":bool(MODEL_CONFIG["api_key"]),"provider":MODEL_CONFIG["provider"],"model":MODEL_CONFIG["model"]})
+            self.reply({"datasets":all_schemas(wid),"verified":verified_queries(wid),"share_values":CONTEXT_OPTIONS["share_values"],"llm_configured":bool(MODEL_CONFIG["api_key"]),"provider":MODEL_CONFIG["provider"],"model":MODEL_CONFIG["model"]})
         elif urlsplit(self.path).path.startswith("/samples/"):
             name=Path(urlsplit(self.path).path).name
             if name not in {filename for _,filename,_ in SAMPLE_WORKSPACES}: return self.reply({"error":"Örnek dosya bulunamadı."},404)
@@ -642,6 +745,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(result)
             if self.path=="/api/workspaces":
                 return self.reply(create_workspace(str(data.get("name","")),str(data.get("description",""))),201)
+            if self.path=="/api/run-sql":
+                wid=int(data.get("workspace_id",0)); result=run_manual(str(data.get("sql","")),str(data.get("question","")).strip() or "Elle yazılan SQL",wid)
+                result["history_id"]=save_query_history(result,wid)
+                return self.reply(result)
+            if self.path=="/api/columns/note":
+                return self.reply(save_column_note(str(data.get("table_name","")),str(data.get("column_name","")),str(data.get("note",""))))
+            if self.path=="/api/verified":
+                return self.reply(save_verified(str(data.get("question","")),str(data.get("sql","")),int(data.get("workspace_id",0))),201)
+            if self.path=="/api/verified/delete":
+                return self.reply(delete_verified(int(data.get("id",0))))
+            if self.path=="/api/settings/values":
+                CONTEXT_OPTIONS["share_values"]=data.get("enabled") is True
+                return self.reply({"share_values":CONTEXT_OPTIONS["share_values"]})
             if self.path=="/api/design":
                 return self.reply(draft_design(str(data.get("description",""))))
             if self.path=="/api/design/apply":

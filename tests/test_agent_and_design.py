@@ -114,6 +114,51 @@ class DesignTests(Base):
         self.assertTrue(all(c["ok"] for c in result["checks"]))
 
 
+class DictionaryAndVerifiedTests(Base):
+    def test_notes_reach_the_context_and_user_edits_survive_restart(self):
+        self.assertIn("0–4 ölçeğinde", app.retrieve_context("not", self.wid)[0])
+        app.save_column_note(self.table, "gpa", "")
+        app.initialize_db()
+        self.assertNotIn("0–4", app.retrieve_context("not", self.wid)[0])
+        with self.assertRaises(ValueError):
+            app.save_column_note(self.table, "yok", "x")
+        with self.assertRaises(ValueError):
+            app.save_column_note("_workspaces", "name", "x")
+
+    def test_values_are_shared_only_after_opt_in_and_never_names(self):
+        self.assertNotIn("Istanbul", app.retrieve_context("şehir", self.wid)[0])
+        with patch.dict(app.CONTEXT_OPTIONS, {"share_values": True}):
+            text = app.retrieve_context("şehir", self.wid)[0]
+        self.assertIn("Istanbul", text)
+        self.assertNotIn("Zeynep", text)
+
+    def test_verified_pair_becomes_an_example_in_its_workspace_only(self):
+        app.save_verified("İzmirli öğrenciler", f"SELECT name FROM {self.table} WHERE city='Izmir'", self.wid)
+        self.assertIn("doğruladığı örnek", app.retrieve_context("izmirli öğrenciler kimler", self.wid)[-1])
+        other = next(w["id"] for w in app.workspaces() if w["name"] == "Spor")
+        self.assertFalse(any("doğruladığı" in c for c in app.retrieve_context("izmirli öğrenciler", other)))
+        with self.assertRaises(ValueError):
+            app.save_verified("kötü", f"DELETE FROM {self.table}", self.wid)
+        app.delete_verified(app.verified_queries(self.wid)[0]["id"])
+        self.assertEqual(app.verified_queries(self.wid), [])
+
+    def test_filter_on_a_missing_value_is_flagged(self):
+        flagged = app.run_manual(f"SELECT name FROM {self.table} WHERE city = 'İzmir'", "", self.wid)["warnings"]
+        self.assertEqual((flagged[0]["column"], flagged[0]["value"]), ("city", "İzmir"))
+        self.assertIn("Izmir", flagged[0]["known"])
+        for good in ("city='Izmir'", "\"city\" IN ('Izmir', 'Ankara')", "gpa>3", "name LIKE '%a%'"):
+            with self.subTest(good):
+                self.assertEqual(app.run_manual(f"SELECT name FROM {self.table} WHERE {good}", "", self.wid)["warnings"], [])
+        self.assertEqual(len(app.filter_warnings(f"SELECT 1 FROM {self.table} WHERE city NOT IN ('Izmir','Yok') AND department<>'Tıp'", self.wid)), 2)
+
+    def test_edited_sql_has_the_same_limits(self):
+        self.assertEqual(app.run_manual(f"SELECT COUNT(*) AS n FROM {self.table}", "say", self.wid)["rows"], [{"n": 6}])
+        spor = app.catalog(next(w["id"] for w in app.workspaces() if w["name"] == "Spor"))[0]["table_name"]
+        for sql in (f"DROP TABLE {self.table}", "SELECT * FROM _workspaces", f"SELECT * FROM {spor}", "SELECT 1; SELECT 2"):
+            with self.subTest(sql), self.assertRaises((ValueError, app.sqlite3.Error)):
+                app.run_manual(sql, "", self.wid)
+
+
 class RequestOriginTests(Base):
     def test_other_websites_cannot_call_the_local_api(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)

@@ -161,7 +161,10 @@ def main():
     parser.add_argument("--bekle", type=float, default=6, help="LLM istekleri arasındaki saniye (kota için)")
     parser.add_argument("--adres", help="OpenAI uyumlu başka bir sunucu, ör. http://127.0.0.1:8199/v1")
     parser.add_argument("--es-zamanli", type=int, default=1, help="Aynı anda sorulacak soru (yalnızca yerel sunucu için)")
+    parser.add_argument("--baglam", choices=("sema", "sozluk", "degerler"), default="sozluk",
+                        help="Modele giden bağlam: yalnızca şema; + sütun sözlüğü (uygulamanın varsayılanı); + kategori değerleri")
     args = parser.parse_args()
+    app.CONTEXT_OPTIONS.update(notes=args.baglam != "sema", share_values=args.baglam == "degerler")
     if args.adres:  # never forward a real key found in the environment to another address
         app.MODEL_CONFIG.update({"provider": "Yerel", "api_key": "yerel", "base_url": args.adres, "model": args.model or "yerel"})
     if args.mod == "llm":
@@ -198,6 +201,9 @@ def main():
     folder = HERE / "sonuclar"
     folder.mkdir(exist_ok=True)
     name = args.mod if args.mod == "demo" else "llm-" + re.sub(r"[^A-Za-z0-9.-]+", "_", model)
+    if args.mod == "llm":
+        name += "-" + args.baglam
+        model += {"sema": " (bağlam: yalnızca şema)", "sozluk": " (bağlam: şema + sütun sözlüğü)", "degerler": " (bağlam: şema + sütun sözlüğü + kategori değerleri)"}[args.baglam]
     name += "-eksik" if stopped else ""
     text = report(records, len(questions), args.mod, model)
     (folder / f"{name}.md").write_text(text, encoding="utf-8")
