@@ -82,7 +82,7 @@ GitHub'a göndermeden önce `assistant.sqlite3` içindeki yerel verileri ve `.en
 
 Yedi adım, yedi ayrı yapay zekâ modeli değildir; tek bir istekte sırayla çalışan doğrulama, şema getirme, yönlendirme, SQL üretme, denetleme, yürütme ve sonuç kontrol fonksiyonlarıdır. Makalelerde geçen çoklu SQL adayı seçme, vector RAG ve kamu benchmark skorları bu prototipte uygulanmış/ölçülmüş değildir. Anahtarsız demo modu belli kalıpları destekler ve sorudaki her sözcüğün SQL'de bir karşılığını arar (`demo_query.py`). Karşılığı bulunmayan bir sözcük kalırsa isteği reddeder ve o sözcüğü gösterir. Olumsuz koşullar ("olmayan", "dışındaki"), tarih ifadeleri ("ocak ayında"), birden fazla sütuna göre gruplama ve tablolar arası birleştirme desteklenmez. Bu yöntem kural tabanlıdır; her olası soruda doğruluk garantisi vermez, bu yüzden açıklamayı ve SQL'i kontrol et. Kaynakların her biri ve uygulamadaki gerçek karşılığı [araştırma eşleştirme notunda](RESEARCH_ALIGNMENT.md) açıklanır.
 
-Çevrimdışı regresyon kontrolleri için `python -m unittest discover -s tests -v` çalıştır. 48 test; on başlangıç alanını, arayüzdeki 80 örnek soruyu, beklenen sonucu yazılı 40 Türkçe/İngilizce demo sorusunu, reddedilmesi gereken 16 soruyu, 100.000 satırlık veride gruplamayı ve alt sorguları, Türkçe/İngilizce sorguları, aynı klasörde birden fazla kaynağı, yinelenen klasör adlarını, gruplamayı, içe aktarma/silmeyi, salt okunur SQL sınırını, alanlar arası veri yalıtımını, öz-düzeltme adımını, veritabanı tasarımını ve HTTP uçlarını kontrol eder. Bunlar küçük işlev regresyonlarıdır; Spider/BIRD/EHRSQL/TURSpider doğruluk skoru değildir. Uygulama veritabanının yerini `DATABASE_PATH` ortam değişkeniyle ayarlayabilirsin; boş bir yol ilk açılışta örnek çalışma alanlarını oluşturur.
+Çevrimdışı regresyon kontrolleri için `python -m unittest discover -s tests -v` çalıştır. 50 test; on başlangıç alanını, arayüzdeki 80 örnek soruyu, beklenen sonucu yazılı 70'ten fazla Türkçe/İngilizce demo sorusunu, reddedilmesi gereken 18 soruyu, 100.000 satırlık veride gruplamayı ve alt sorguları, Türkçe/İngilizce sorguları, aynı klasörde birden fazla kaynağı, yinelenen klasör adlarını, gruplamayı, içe aktarma/silmeyi, salt okunur SQL sınırını, alanlar arası veri yalıtımını, öz-düzeltme adımını, veritabanı tasarımını ve HTTP uçlarını kontrol eder. Arayüzdeki bütün panel ve düğmeler için `node tests/arayuz/dene.mjs` (Node 22+ ve Chrome/Edge) 54 adımı geçici bir veritabanıyla dener. Bunlar küçük işlev regresyonlarıdır; Spider/BIRD/EHRSQL/TURSpider doğruluk skoru değildir. Uygulama veritabanının yerini `DATABASE_PATH` ortam değişkeniyle ayarlayabilirsin; boş bir yol ilk açılışta örnek çalışma alanlarını oluşturur.
 
 ## Türkçe Text-to-SQL ölçümü
 
@@ -97,12 +97,20 @@ python eval/olc.py --mod llm
 
 | Mod | EX | Yanlış cevap | Yanıtlanamaz soruyu reddetme |
 |---|---|---|---|
-| Demo (kural tabanlı) | 23 / 48 (%47,9) | 0 / 54 | 6 / 6 |
+| Demo, ilk kurallar | 23 / 48 (%47,9) | 0 / 54 | 6 / 6 |
+| Demo, son kurallar | 48 / 48 (%100,0)* | 0 / 54 | 6 / 6 |
 | Gemma 3 12B int8, yalnızca şema | 31 / 48 (%64,6) | 18 / 54 | 4 / 6 |
 | Gemma 3 12B int8 + öz-düzeltme | 32 / 48 (%66,7) | 17 / 54 | 4 / 6 |
 | Gemini | henüz ölçülmedi | – | – |
 
-Demo modu zor soruların hepsini reddeder. Test seti küçüktür, küçük örnek tablolara dayanır ve bu proje için yapay zekâ yardımıyla hazırlanmıştır; Spider, BIRD veya TURSpider skorlarıyla karşılaştırılamaz.
+\* Kurallar bu setteki reddedilen sorular incelenerek genişletildi; tam puan bağımsız bir başarı ölçüsü değildir. Demo modunun genellemesi, kuralları görmeyen Gemma 3 12B'ye yazdırılan sorularla ölçüldü (doğru SQL'ler demo çalıştırılmadan önce yazılıp depoya eklendi):
+
+| Bağımsız set | İlk çalıştırma | Yanlış | Kurallar düzeltildikten sonra |
+|---|---|---|---|
+| 1 (50 soru) | 19 / 50 (%38,0) | 2 | 47 / 50, yanlış 0 |
+| 2 (32 soru) | 21 / 32 (%65,6) | 1 | 29 / 32, yanlış 0 |
+
+Gerçek genelleme düzeyini "İlk çalıştırma" sütunu gösterir. Diğer setler `--sorular sorular_yeni`, `sorular_bagimsiz` veya `sorular_bagimsiz2` ile ölçülür. Test seti küçüktür, küçük örnek tablolara dayanır ve bu proje için yapay zekâ yardımıyla hazırlanmıştır; Spider, BIRD veya TURSpider skorlarıyla karşılaştırılamaz.
 
 ## Kısa demo akışı
 
