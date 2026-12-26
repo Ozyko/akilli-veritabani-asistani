@@ -163,7 +163,7 @@ def main():
     parser.add_argument("--es-zamanli", type=int, default=1, help="Aynı anda sorulacak soru (yalnızca yerel sunucu için)")
     parser.add_argument("--baglam", choices=("sema", "sozluk", "degerler"), default="sozluk",
                         help="Modele giden bağlam: yalnızca şema; + sütun sözlüğü (uygulamanın varsayılanı); + kategori değerleri")
-    parser.add_argument("--sorular", choices=("sorular", "sorular_yeni", "sorular_bagimsiz"), default="sorular", help="Soru seti: eval/<ad>.json")
+    parser.add_argument("--sorular", choices=("sorular", "sorular_yeni", "sorular_bagimsiz", "sorular_bagimsiz2"), default="sorular", help="Soru seti: eval/<ad>.json")
     args = parser.parse_args()
     app.CONTEXT_OPTIONS.update(notes=args.baglam != "sema", share_values=args.baglam == "degerler")
     if args.adres:  # never forward a real key found in the environment to another address
