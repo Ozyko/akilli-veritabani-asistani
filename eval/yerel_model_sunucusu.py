@@ -109,11 +109,22 @@ class Engine:
                 except queue.Empty:
                     break
             try:
-                answers = self.generate([j[0] for j in jobs], max(j[1] for j in jobs))
+                answers = self.generate_in_parts([j[0] for j in jobs], max(j[1] for j in jobs))
             except Exception as error:
                 answers = [error] * len(jobs)
             for (_, _, done), answer in zip(jobs, answers):
                 done.put(answer)
+
+    def generate_in_parts(self, conversations, max_tokens):
+        """Halve the batch when it does not fit on the card; answers stay the same, only slower."""
+        try:
+            return self.generate(conversations, max_tokens)
+        except torch.OutOfMemoryError:
+            if len(conversations) == 1:
+                raise
+        half = len(conversations) // 2
+        print(f"  bellek yetmedi, {len(conversations)} istek ikiye bölündü", flush=True)
+        return self.generate_in_parts(conversations[:half], max_tokens) + self.generate_in_parts(conversations[half:], max_tokens)
 
     @torch.inference_mode()
     def generate(self, conversations, max_tokens):
@@ -155,7 +166,7 @@ if __name__ == "__main__":
     parser.add_argument("--klasor", type=Path, required=True)
     parser.add_argument("--port", type=int, default=8199)
     parser.add_argument("--grup", type=int, default=5, help="Aynı anda üretilen cevap; bellek yetmezse azalt")
-    parser.add_argument("--bos-vram", type=float, default=3.0, help="Üretim için boş bırakılacak ekran kartı belleği (GB)")
+    parser.add_argument("--bos-vram", type=float, default=3.6, help="Üretim için boş bırakılacak ekran kartı belleği (GB)")
     args = parser.parse_args()
     # Without a cap the allocator's cache outgrows a small card and Windows starts paging GPU memory.
     torch.cuda.set_per_process_memory_fraction(0.8)

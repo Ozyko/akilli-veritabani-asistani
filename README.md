@@ -96,6 +96,8 @@ python eval/olc.py --mod llm
 | Mod | EX | Yanlış cevap | Yanıtlanamaz soruyu reddetme |
 |---|---|---|---|
 | Demo (kural tabanlı) | 23 / 48 (%47,9) | 0 / 54 | 6 / 6 |
+| Gemma 3 12B int8, yalnızca şema | 31 / 48 (%64,6) | 18 / 54 | 4 / 6 |
+| Gemma 3 12B int8 + öz-düzeltme | 32 / 48 (%66,7) | 17 / 54 | 4 / 6 |
 | Gemini | henüz ölçülmedi | – | – |
 
 Demo modu zor soruların hepsini reddeder. Test seti küçüktür, küçük örnek tablolara dayanır ve bu proje için yapay zekâ yardımıyla hazırlanmıştır; Spider, BIRD veya TURSpider skorlarıyla karşılaştırılamaz.
