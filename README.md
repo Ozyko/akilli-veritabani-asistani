@@ -101,6 +101,9 @@ python eval/olc.py --mod llm
 | Demo, son kurallar | 48 / 48 (%100,0)* | 0 / 54 | 6 / 6 |
 | Gemma 3 12B int8, yalnızca şema | 31 / 48 (%64,6) | 18 / 54 | 4 / 6 |
 | Gemma 3 12B int8 + öz-düzeltme | 32 / 48 (%66,7) | 17 / 54 | 4 / 6 |
+| Gemma + veri sözlüğü | 36 / 48 (%75,0) | 13 / 54 | 4 / 6 |
+| Gemma + veri sözlüğü + öz-düzeltme | 37 / 48 (%77,1) | 12 / 54 | 4 / 6 |
+| Gemma + veri sözlüğü + kategori değerleri (öz-düzeltme sonucu değiştirmedi) | 39 / 48 (%81,2) | 11 / 54 | 4 / 6 |
 | Gemini | henüz ölçülmedi | – | – |
 
 \* Kurallar bu setteki reddedilen sorular incelenerek genişletildi; tam puan bağımsız bir başarı ölçüsü değildir. Demo modunun genellemesi, kuralları görmeyen Gemma 3 12B'ye yazdırılan sorularla ölçüldü (doğru SQL'ler demo çalıştırılmadan önce yazılıp depoya eklendi):
