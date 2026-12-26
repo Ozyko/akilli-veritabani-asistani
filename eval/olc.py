@@ -163,7 +163,7 @@ def main():
     parser.add_argument("--es-zamanli", type=int, default=1, help="Aynı anda sorulacak soru (yalnızca yerel sunucu için)")
     parser.add_argument("--baglam", choices=("sema", "sozluk", "degerler"), default="sozluk",
                         help="Modele giden bağlam: yalnızca şema; + sütun sözlüğü (uygulamanın varsayılanı); + kategori değerleri")
-    parser.add_argument("--sorular", choices=("sorular", "sorular_yeni"), default="sorular", help="Soru seti: eval/<ad>.json")
+    parser.add_argument("--sorular", choices=("sorular", "sorular_yeni", "sorular_bagimsiz"), default="sorular", help="Soru seti: eval/<ad>.json")
     args = parser.parse_args()
     app.CONTEXT_OPTIONS.update(notes=args.baglam != "sema", share_values=args.baglam == "degerler")
     if args.adres:  # never forward a real key found in the environment to another address
@@ -205,7 +205,7 @@ def main():
     if args.mod == "llm":
         name += "-" + args.baglam
         model += {"sema": " (bağlam: yalnızca şema)", "sozluk": " (bağlam: şema + sütun sözlüğü)", "degerler": " (bağlam: şema + sütun sözlüğü + kategori değerleri)"}[args.baglam]
-    name += "-yeni" if args.sorular == "sorular_yeni" else ""
+    name += args.sorular.removeprefix("sorular").replace("_", "-")
     name += "-eksik" if stopped else ""
     text = report(records, len(questions), args.mod, model)
     (folder / f"{name}.md").write_text(text, encoding="utf-8")
