@@ -9,6 +9,8 @@
 | ![Sorgu sonucu](docs/ekran/2-sorgu-sonucu.png) | ![Grafik](docs/ekran/3-grafik.png) |
 | **Anlaşılmayan soruyu reddetme** | **Veritabanı tasarımı** |
 | ![Reddetme](docs/ekran/4-reddetme.png) | ![Veritabanı tasarımı](docs/ekran/5-veritabani-tasarimi.png) |
+| **Veride olmayan değer uyarısı** | **Veri sözlüğü** |
+| ![Değer uyarısı](docs/ekran/7-deger-uyarisi.png) | ![Veri sözlüğü](docs/ekran/8-veri-sozlugu.png) |
 
 Görüntüler depodaki örnek verilerle, anahtarsız demo modunda alınmıştır.
 
@@ -26,6 +28,10 @@ Proje raporu: [PDF](rapor/Akilli_Veritabani_Asistani_Rapor.pdf) · [Word](rapor/
 - Son 100 tamamlanan sorgunun sonuç kopyasını SQLite geçmişinde saklama; sonucu görüntüleme ve güncel veri üzerinde yeniden çalıştırma
 - Gemini anahtarı eklemek isteğe bağlı; anahtarsız mod sınırlı demo sorgu kalıpları kullanır
 - LLM modunda tek adımlı öz-düzeltme: SQL hata verirse veya hiç satır döndürmezse hata modele gönderilir ve bir kez düzeltme istenir
+- Veri sözlüğü: sütunlara birim, ölçek veya anlam yazma (ör. `gpa`: “0–4 ölçeğinde”); LLM bağlamına eklenir
+- Değer uyarısı: filtredeki değer veride hiç yoksa sonucun yanlış olabileceğini söyler ve gerçek değerleri gösterir (yerel, modelsiz)
+- Üretilen SQL'i düzenleyip aynı güvenlik sınırlarıyla yeniden çalıştırma
+- Doğrulanmış örnekler: “Doğru” olarak işaretlenen soru–SQL çiftleri, LLM modunda benzer sorulara örnek olur
 - Veritabanı tasarımı: sistemin anlatımından tablo, ilişki ve `CREATE TABLE` taslağı; bellek içi deneme ve kullanıcı onayı
 - Her başarılı sorguda görünen yedi adımlı işlem izi (düzeltme istendiyse sekiz)
 - Anahtarsız demo kalıplarında sayım, toplam/ortalama, tek sütuna göre gruplama, metin ve sayı filtreleri, sıralama ve en yüksek/en düşük N kayıt
@@ -45,7 +51,7 @@ Yalnızca Python standart kütüphanesi gerekir. İlk açılışta örnek `assis
 
 Anahtar, uygulamanın Gemini'ye istek göndermesine izin verir. Gemini, kullanıcının sorusu ile seçili çalışma alanının tablo/alan şemasını kullanarak SQL taslağı üretir. Anahtarsız demo modu yalnızca önceden tanımlanmış sınırlı soru kalıplarını tanır; Gemini bağlantısı daha çeşitli soruların çevrilmesine yardımcı olur.
 
-Uygulamada sağ üstteki **Gemini** düğmesini aç, Google AI Studio'dan aldığın anahtarı gir ve bağlantı testini başlat. Anahtar uygulama çalışırken bellekte tutulur, veritabanına yazılmaz. Sunucuyu yeniden başlatınca güvenlik için anahtarı tekrar girmen gerekir. Google'a soru metni ve seçili alanın şema/açıklama bağlamı gönderilir; CSV satırlarının tamamı gönderilmez. Sağlayıcıya veri göndermek istemiyorsan anahtarı ekleme. Anahtarı GitHub'a, README'ye veya kaynak koda koyma. Gemini'nin güncel OpenAI uyumlu arabirimi kullanılmaktadır.
+Uygulamada sağ üstteki **Gemini** düğmesini aç, Google AI Studio'dan aldığın anahtarı gir ve bağlantı testini başlat. Anahtar uygulama çalışırken bellekte tutulur, veritabanına yazılmaz. Sunucuyu yeniden başlatınca güvenlik için anahtarı tekrar girmen gerekir. Google'a soru metni, seçili alanın şeması ve açıklamaları, varsa doğruladığın soru–SQL örnekleri gönderilir. Tekrarlayan kategori değerleri (ör. yakıt türleri) yalnızca Gemini penceresindeki kutuyu işaretlersen eklenir; CSV satırları gönderilmez. Sağlayıcıya veri göndermek istemiyorsan anahtarı ekleme. Anahtarı GitHub'a, README'ye veya kaynak koda koyma. Gemini'nin güncel OpenAI uyumlu arabirimi kullanılmaktadır.
 
 Her bağlantı testi ve Gemini sorgusu API isteği gönderir. Üretilen SQL hata verir veya boş dönerse en fazla bir düzeltme isteği daha gönderilir. Kota/model sınırı dolduğunda 429 alınabilir; bu durumda uygulama otomatik yeniden deneme yapmaz. Faturalandırmayı etkinleştirmek ücret oluşturabilir; ücretsiz kullanımda kalmak istiyorsan açma. Kota durumunu AI Studio'daki [rate limits](https://aistudio.google.com/rate-limit) sayfasından incele. Geçmiş sonucu görüntülemek yeni API isteği yapmaz; **Yinele** yeni bir sorgu gönderir.
 
@@ -74,7 +80,7 @@ GitHub'a göndermeden önce `assistant.sqlite3` içindeki yerel verileri ve `.en
 
 Yedi adım, yedi ayrı yapay zekâ modeli değildir; tek bir istekte sırayla çalışan doğrulama, şema getirme, yönlendirme, SQL üretme, denetleme, yürütme ve sonuç kontrol fonksiyonlarıdır. Makalelerde geçen çoklu SQL adayı seçme, vector RAG ve kamu benchmark skorları bu prototipte uygulanmış/ölçülmüş değildir. Anahtarsız demo modu belli kalıpları destekler ve sorudaki her sözcüğün SQL'de bir karşılığını arar (`demo_query.py`). Karşılığı bulunmayan bir sözcük kalırsa isteği reddeder ve o sözcüğü gösterir. Olumsuz koşullar ("olmayan", "dışındaki"), tarih ifadeleri ("ocak ayında"), birden fazla sütuna göre gruplama ve tablolar arası birleştirme desteklenmez. Bu yöntem kural tabanlıdır; her olası soruda doğruluk garantisi vermez, bu yüzden açıklamayı ve SQL'i kontrol et. Kaynakların her biri ve uygulamadaki gerçek karşılığı [araştırma eşleştirme notunda](RESEARCH_ALIGNMENT.md) açıklanır.
 
-Çevrimdışı regresyon kontrolleri için `python -m unittest discover -s tests -v` çalıştır. 43 test; on başlangıç alanını, arayüzdeki 80 örnek soruyu, beklenen sonucu yazılı 40 Türkçe/İngilizce demo sorusunu, reddedilmesi gereken 16 soruyu, 100.000 satırlık veride gruplamayı ve alt sorguları, Türkçe/İngilizce sorguları, aynı klasörde birden fazla kaynağı, yinelenen klasör adlarını, gruplamayı, içe aktarma/silmeyi, salt okunur SQL sınırını, alanlar arası veri yalıtımını, öz-düzeltme adımını, veritabanı tasarımını ve HTTP uçlarını kontrol eder. Bunlar küçük işlev regresyonlarıdır; Spider/BIRD/EHRSQL/TURSpider doğruluk skoru değildir. Uygulama veritabanının yerini `DATABASE_PATH` ortam değişkeniyle ayarlayabilirsin; boş bir yol ilk açılışta örnek çalışma alanlarını oluşturur.
+Çevrimdışı regresyon kontrolleri için `python -m unittest discover -s tests -v` çalıştır. 48 test; on başlangıç alanını, arayüzdeki 80 örnek soruyu, beklenen sonucu yazılı 40 Türkçe/İngilizce demo sorusunu, reddedilmesi gereken 16 soruyu, 100.000 satırlık veride gruplamayı ve alt sorguları, Türkçe/İngilizce sorguları, aynı klasörde birden fazla kaynağı, yinelenen klasör adlarını, gruplamayı, içe aktarma/silmeyi, salt okunur SQL sınırını, alanlar arası veri yalıtımını, öz-düzeltme adımını, veritabanı tasarımını ve HTTP uçlarını kontrol eder. Bunlar küçük işlev regresyonlarıdır; Spider/BIRD/EHRSQL/TURSpider doğruluk skoru değildir. Uygulama veritabanının yerini `DATABASE_PATH` ortam değişkeniyle ayarlayabilirsin; boş bir yol ilk açılışta örnek çalışma alanlarını oluşturur.
 
 ## Türkçe Text-to-SQL ölçümü
 
