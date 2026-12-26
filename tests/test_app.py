@@ -262,5 +262,18 @@ class AssistantTests(unittest.TestCase):
             worker.join(timeout=3)
 
 
+class ColumnTypeTests(unittest.TestCase):
+    def test_numbers_are_recognised_without_changing_ambiguous_values(self):
+        for values, delimiter, kind, first in [
+            (["12,5", "45", "8"], ";", "REAL", "12.5"), (["1.250,50", "900"], ";", "REAL", "1250.50"),
+            (["12.5", "45"], ",", "REAL", "12.5"), (["1", "20"], ",", "INTEGER", "1"),
+            (["05321234567", "05421234567"], ",", "TEXT", "05321234567"), (["1,250", "2,300"], ";", "TEXT", "1,250"),
+            (["1.250", "2.300"], ";", "TEXT", "1.250"), (["12,5", "yok"], ";", "TEXT", "12,5"),
+        ]:
+            with self.subTest(values=values):
+                found, convert = app.column_type(values, delimiter)
+                self.assertEqual((found, convert(values[0]) if convert else values[0]), (kind, first))
+
+
 if __name__ == "__main__":
     unittest.main()

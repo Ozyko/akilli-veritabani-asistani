@@ -363,6 +363,21 @@ def get_query_history(history_id: int):
     if row is None: raise ValueError("Bu işlem geçmişte bulunamadı.")
     return json.loads(row["result_json"])
 
+def column_type(values: list[str], delimiter: str):
+    """Return (SQLite type, converter or None). Anything ambiguous stays TEXT, so no value is silently changed."""
+    whole = r"[+-]?(?:0|[1-9]\d{0,17})"  # codes and phone numbers with a leading zero stay text
+    if not values: return "TEXT", None
+    if all(re.fullmatch(whole, v) for v in values): return "INTEGER", None
+    if all(re.fullmatch(whole + r"|[+-]?(?:\d+\.\d*|\d*\.\d+)", v) for v in values):
+        thousands = delimiter == ";" and all(re.fullmatch(r"[+-]?\d{1,3}\.\d{3}", v) for v in values if "." in v)
+        return ("TEXT", None) if thousands else ("REAL", None)  # "1.250" in a Turkish Excel file may mean 1250
+    turkish = r"[+-]?(?:\d{1,3}(?:\.\d{3})+|0|[1-9]\d*)(?:,\d+)?"
+    if all(re.fullmatch(turkish, v) for v in values):
+        # "1,250" alone may be English for 1250; "12,5" or "1.250,50" can only be a decimal comma.
+        if any(re.search(r",(?!\d{3}$)\d+$", v) or ("." in v and "," in v) for v in values):
+            return "REAL", lambda v: v.replace(".", "").replace(",", ".")
+    return "TEXT", None
+
 def import_csv(label: str, description: str, contents: str, workspace_id: int):
     if not label.strip():
         raise ValueError("Veri kümesine bir ad ver.")
@@ -394,10 +409,11 @@ def import_csv(label: str, description: str, contents: str, workspace_id: int):
 
     types = []
     for i in range(len(headers)):
-        vals = [r[i] for r in rows if r[i] is not None]
-        if vals and all(re.fullmatch(r"[+-]?\d+", v) for v in vals): types.append("INTEGER")
-        elif vals and all(re.fullmatch(r"[+-]?(?:\d+\.\d*|\d*\.\d+)", v) for v in vals): types.append("REAL")
-        else: types.append("TEXT")
+        kind, convert = column_type([r[i] for r in rows if r[i] is not None], dialect.delimiter)
+        types.append(kind)
+        if convert:
+            for r in rows:
+                if r[i] is not None: r[i] = convert(r[i])
 
     base = ALLOWED_PREFIX + slug(label)
     with closing(connect()) as conn:
