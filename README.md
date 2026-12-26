@@ -34,7 +34,9 @@ Proje raporu: [PDF](rapor/Akilli_Veritabani_Asistani_Rapor.pdf) · [Word](rapor/
 - Doğrulanmış örnekler: “Doğru” olarak işaretlenen soru–SQL çiftleri, LLM modunda benzer sorulara örnek olur
 - Veritabanı tasarımı: sistemin anlatımından tablo, ilişki ve `CREATE TABLE` taslağı; bellek içi deneme ve kullanıcı onayı
 - Her başarılı sorguda görünen yedi adımlı işlem izi (düzeltme istendiyse sekiz)
-- Anahtarsız demo kalıplarında sayım, toplam/ortalama, tek sütuna göre gruplama, metin ve sayı filtreleri, sıralama ve en yüksek/en düşük N kayıt
+- Anahtarsız demo modunda sayım, toplam/ortalama, bir veya iki sütuna göre gruplama, metin/sayı/tarih filtreleri, olumsuz koşullar ("Ankara dışında", "hibrit olmayan"), ortalamayla karşılaştırma, grup koşulları ("toplam geliri 35000'i geçen bölgeler"), "her ligde en yüksek", "bilet başına gelir" gibi oranlar, kâr (gelir − gider) ve en yüksek/en düşük N kayıt
+- İki anlama gelebilen soruyu tahmin etmek yerine nedenini söyleyerek reddetme (ör. "Hangi bölgede gelir en yüksek?": tek sipariş mi, toplam mı?)
+- Türkçe Excel CSV'leri: noktalı virgül, "12,5" gibi ondalıklar, Windows-1254 harfler; baştaki sıfırlar korunur
 - Demo modunda her sonucun üstünde sorgunun ne yaptığını ve hangi filtreleri uyguladığını anlatan sade açıklama
 
 ## Çalıştırma

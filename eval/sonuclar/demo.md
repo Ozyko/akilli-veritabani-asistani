@@ -1,6 +1,6 @@
 # Ölçüm sonucu: demo
 
-- Tarih: 2026-12-26 03:57
+- Tarih: 2026-12-26 04:23
 - Model: yok (kural tabanlı)
 - Ölçülen soru: 54 / 54
 - **Yürütme doğruluğu (EX): 48 / 48 (%100,0)**

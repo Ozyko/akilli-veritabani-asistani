@@ -36,7 +36,7 @@
   "soru": "Dizel araçları göster",
   "sql": "SELECT car_id FROM {t} WHERE fuel='Diesel'",
   "uretilen_sql": "SELECT * FROM \"dataset_ornek_araclar_verisi\" WHERE \"fuel\" = 'Diesel'",
-  "saniye": 0.02,
+  "saniye": 0.03,
   "sonuc": "dogru"
  },
  {
@@ -56,7 +56,7 @@
   "soru": "Akdeniz bölgesindeki satışları göster",
   "sql": "SELECT order_id FROM {t} WHERE region='Akdeniz'",
   "uretilen_sql": "SELECT * FROM \"dataset_ornek_satislar_verisi\" WHERE \"region\" = 'Akdeniz'",
-  "saniye": 0.03,
+  "saniye": 0.01,
   "sonuc": "dogru"
  },
  {
@@ -66,7 +66,7 @@
   "soru": "Toplam ciro ne kadar?",
   "sql": "SELECT SUM(revenue) FROM {t}",
   "uretilen_sql": "SELECT SUM(\"revenue\") AS \"sum_revenue\" FROM \"dataset_ornek_satislar_verisi\"",
-  "saniye": 0.03,
+  "saniye": 0.02,
   "sonuc": "dogru"
  },
  {
@@ -96,7 +96,7 @@
   "soru": "Gerilim türündeki filmleri getir",
   "sql": "SELECT film FROM {t} WHERE genre='Thriller'",
   "uretilen_sql": "SELECT * FROM \"dataset_ornek_sinema_verisi\" WHERE \"genre\" = 'Thriller'",
-  "saniye": 0.02,
+  "saniye": 0.0,
   "sonuc": "dogru"
  },
  {
@@ -116,7 +116,7 @@
   "soru": "Toplam gider ne kadar?",
   "sql": "SELECT SUM(expenses) FROM {t}",
   "uretilen_sql": "SELECT SUM(\"expenses\") AS \"sum_expenses\" FROM \"dataset_ornek_finans_verisi\"",
-  "saniye": 0.01,
+  "saniye": 0.02,
   "sonuc": "dogru"
  },
  {
@@ -126,7 +126,7 @@
   "soru": "Kitapların ortalama puanı kaç?",
   "sql": "SELECT AVG(rating) FROM {t}",
   "uretilen_sql": "SELECT AVG(\"rating\") AS \"avg_rating\" FROM \"dataset_ornek_kutuphane_verisi\"",
-  "saniye": 0.0,
+  "saniye": 0.02,
   "sonuc": "dogru"
  },
  {
@@ -166,7 +166,7 @@
   "soru": "Her şehirde kaç öğrenci var?",
   "sql": "SELECT city, COUNT(*) FROM {t} GROUP BY city",
   "uretilen_sql": "SELECT \"city\", COUNT(*) AS \"kayit_sayisi\" FROM \"dataset_ornek_ogrenciler_verisi\" GROUP BY \"city\" ORDER BY \"kayit_sayisi\" DESC",
-  "saniye": 0.05,
+  "saniye": 0.02,
   "sonuc": "dogru"
  },
  {
@@ -176,7 +176,7 @@
   "soru": "Not ortalaması 3'ün altında olan öğrencileri göster",
   "sql": "SELECT name FROM {t} WHERE gpa<3",
   "uretilen_sql": "SELECT * FROM \"dataset_ornek_ogrenciler_verisi\" WHERE \"gpa\" < 3",
-  "saniye": 0.03,
+  "saniye": 0.0,
   "sonuc": "dogru"
  },
  {
@@ -187,7 +187,7 @@
   "sql": "SELECT name FROM {t} ORDER BY gpa DESC",
   "sirali": true,
   "uretilen_sql": "SELECT * FROM \"dataset_ornek_ogrenciler_verisi\" ORDER BY \"gpa\" DESC",
-  "saniye": 0.03,
+  "saniye": 0.02,
   "sonuc": "dogru"
  },
  {
@@ -197,7 +197,7 @@
   "soru": "Yakıt tipine göre ortalama fiyatları göster",
   "sql": "SELECT fuel, AVG(price) FROM {t} GROUP BY fuel",
   "uretilen_sql": "SELECT \"fuel\", AVG(\"price\") AS \"avg_price\" FROM \"dataset_ornek_araclar_verisi\" GROUP BY \"fuel\" ORDER BY \"avg_price\" DESC",
-  "saniye": 0.02,
+  "saniye": 0.03,
   "sonuc": "dogru"
  },
  {
@@ -207,7 +207,7 @@
   "soru": "Fiyatı 1 milyonla 2 milyon arasında olan araçlar hangileri?",
   "sql": "SELECT car_id FROM {t} WHERE price BETWEEN 1000000 AND 2000000",
   "uretilen_sql": "SELECT * FROM \"dataset_ornek_araclar_verisi\" WHERE \"price\" BETWEEN 1000000 AND 2000000",
-  "saniye": 0.03,
+  "saniye": 0.02,
   "sonuc": "dogru"
  },
  {
@@ -217,7 +217,7 @@
   "soru": "En ucuz 2 aracın markası ve fiyatı nedir?",
   "sql": "SELECT brand, price FROM {t} ORDER BY price LIMIT 2",
   "uretilen_sql": "SELECT \"brand\", \"price\" FROM \"dataset_ornek_araclar_verisi\" ORDER BY \"price\" ASC LIMIT 2",
-  "saniye": 0.02,
+  "saniye": 0.01,
   "sonuc": "dogru"
  },
  {
@@ -227,7 +227,7 @@
   "soru": "Hangi bölgede kaç satış yapılmış?",
   "sql": "SELECT region, COUNT(*) FROM {t} GROUP BY region",
   "uretilen_sql": "SELECT \"region\", COUNT(*) AS \"kayit_sayisi\" FROM \"dataset_ornek_satislar_verisi\" GROUP BY \"region\" ORDER BY \"kayit_sayisi\" DESC",
-  "saniye": 0.03,
+  "saniye": 0.02,
   "sonuc": "dogru"
  },
  {
@@ -257,7 +257,7 @@
   "soru": "Yağışı 20 mm'den fazla olan şehirler hangileri?",
   "sql": "SELECT city FROM {t} WHERE rainfall_mm>20",
   "uretilen_sql": "SELECT \"city\" FROM \"dataset_ornek_iklim_verisi\" WHERE \"rainfall_mm\" > 20",
-  "saniye": 0.02,
+  "saniye": 0.01,
   "sonuc": "dogru"
  },
  {
@@ -268,7 +268,7 @@
   "sql": "SELECT film FROM {t} ORDER BY revenue DESC",
   "sirali": true,
   "uretilen_sql": "SELECT * FROM \"dataset_ornek_sinema_verisi\" ORDER BY \"revenue\" DESC",
-  "saniye": 0.02,
+  "saniye": 0.0,
   "sonuc": "dogru"
  },
  {
@@ -278,7 +278,7 @@
   "soru": "Liglere göre ortalama puanı göster",
   "sql": "SELECT league, AVG(points) FROM {t} GROUP BY league",
   "uretilen_sql": "SELECT \"league\", AVG(\"points\") AS \"avg_points\" FROM \"dataset_ornek_spor_verisi\" GROUP BY \"league\" ORDER BY \"avg_points\" DESC",
-  "saniye": 0.02,
+  "saniye": 0.0,
   "sonuc": "dogru"
  },
  {
@@ -288,7 +288,7 @@
   "soru": "Kategorilere göre toplam geliri göster",
   "sql": "SELECT category, SUM(revenue) FROM {t} GROUP BY category",
   "uretilen_sql": "SELECT \"category\", SUM(\"revenue\") AS \"sum_revenue\" FROM \"dataset_ornek_finans_verisi\" GROUP BY \"category\" ORDER BY \"sum_revenue\" DESC",
-  "saniye": 0.02,
+  "saniye": 0.0,
   "sonuc": "dogru"
  },
  {
@@ -298,7 +298,7 @@
   "soru": "En az 5 kopyası olan kitaplar hangileri?",
   "sql": "SELECT book FROM {t} WHERE copies>=5",
   "uretilen_sql": "SELECT * FROM \"dataset_ornek_kutuphane_verisi\" WHERE \"copies\" >= 5",
-  "saniye": 0.02,
+  "saniye": 0.0,
   "sonuc": "dogru"
  },
  {
@@ -308,7 +308,7 @@
   "soru": "Bütçesi 50000'in üzerinde olan etkinlikleri göster",
   "sql": "SELECT event FROM {t} WHERE budget>50000",
   "uretilen_sql": "SELECT * FROM \"dataset_ornek_etkinlikler_verisi\" WHERE \"budget\" > 50000",
-  "saniye": 0.0,
+  "saniye": 0.02,
   "sonuc": "dogru"
  },
  {
@@ -318,7 +318,7 @@
   "soru": "Taşıyıcı başına toplam mesafe ne kadar?",
   "sql": "SELECT carrier, SUM(distance_km) FROM {t} GROUP BY carrier",
   "uretilen_sql": "SELECT \"carrier\", SUM(\"distance_km\") AS \"sum_distance_km\" FROM \"dataset_ornek_lojistik_verisi\" GROUP BY \"carrier\" ORDER BY \"sum_distance_km\" DESC",
-  "saniye": 0.0,
+  "saniye": 0.02,
   "sonuc": "dogru"
  },
  {
@@ -358,7 +358,7 @@
   "soru": "Ankara dışında yaşayan kaç öğrenci var?",
   "sql": "SELECT COUNT(*) FROM {t} WHERE city<>'Ankara'",
   "uretilen_sql": "SELECT COUNT(*) AS \"kayit_sayisi\" FROM \"dataset_ornek_ogrenciler_verisi\" WHERE \"city\" <> 'Ankara'",
-  "saniye": 0.0,
+  "saniye": 0.02,
   "sonuc": "dogru"
  },
  {
@@ -379,7 +379,7 @@
   "sql": "SELECT car_id FROM {t} WHERE fuel<>'Gasoline' ORDER BY price DESC",
   "sirali": true,
   "uretilen_sql": "SELECT * FROM \"dataset_ornek_araclar_verisi\" WHERE \"fuel\" <> 'Gasoline' ORDER BY \"price\" DESC",
-  "saniye": 0.01,
+  "saniye": 0.0,
   "sonuc": "dogru"
  },
  {
@@ -389,7 +389,7 @@
   "soru": "Her yakıt türündeki en pahalı aracın fiyatı nedir?",
   "sql": "SELECT fuel, MAX(price) FROM {t} GROUP BY fuel",
   "uretilen_sql": "SELECT \"fuel\", \"price\" FROM \"dataset_ornek_araclar_verisi\" WHERE (\"fuel\", \"price\") IN (SELECT \"fuel\", MAX(\"price\") FROM \"dataset_ornek_araclar_verisi\" GROUP BY \"fuel\") ORDER BY \"fuel\"",
-  "saniye": 0.03,
+  "saniye": 0.0,
   "sonuc": "dogru"
  },
  {
@@ -399,7 +399,7 @@
   "soru": "Toplamda en az gelir getiren bölge hangisi?",
   "sql": "SELECT region FROM {t} GROUP BY region ORDER BY SUM(revenue) LIMIT 1",
   "uretilen_sql": "SELECT \"region\", SUM(\"revenue\") AS \"sum_revenue\" FROM \"dataset_ornek_satislar_verisi\" GROUP BY \"region\" HAVING SUM(\"revenue\") = (SELECT MIN(v) FROM (SELECT SUM(\"revenue\") AS v FROM \"dataset_ornek_satislar_verisi\" GROUP BY \"region\"))",
-  "saniye": 0.02,
+  "saniye": 0.0,
   "sonuc": "dogru"
  },
  {
@@ -409,7 +409,7 @@
   "soru": "10 Ocak 2025'ten sonraki satışların toplam geliri nedir?",
   "sql": "SELECT SUM(revenue) FROM {t} WHERE order_date>'2025-01-10'",
   "uretilen_sql": "SELECT SUM(\"revenue\") AS \"sum_revenue\" FROM \"dataset_ornek_satislar_verisi\" WHERE \"order_date\" > '2025-01-10'",
-  "saniye": 0.02,
+  "saniye": 0.03,
   "sonuc": "dogru"
  },
  {
@@ -429,7 +429,7 @@
   "soru": "Toplam geliri 35000'i geçen bölgeler hangileri?",
   "sql": "SELECT region FROM {t} GROUP BY region HAVING SUM(revenue)>35000",
   "uretilen_sql": "SELECT \"region\", SUM(\"revenue\") AS \"sum_revenue\" FROM \"dataset_ornek_satislar_verisi\" GROUP BY \"region\" HAVING SUM(\"revenue\") > 35000 ORDER BY \"region\"",
-  "saniye": 0.01,
+  "saniye": 0.0,
   "sonuc": "dogru"
  },
  {
@@ -449,7 +449,7 @@
   "soru": "Her ligde en çok puanı olan takım hangisi?",
   "sql": "SELECT league, team FROM {t} a WHERE points=(SELECT MAX(points) FROM {t} b WHERE b.league=a.league)",
   "uretilen_sql": "SELECT * FROM \"dataset_ornek_spor_verisi\" WHERE (\"league\", \"points\") IN (SELECT \"league\", MAX(\"points\") FROM \"dataset_ornek_spor_verisi\" GROUP BY \"league\") ORDER BY \"league\"",
-  "saniye": 0.02,
+  "saniye": 0.0,
   "sonuc": "dogru"
  },
  {
@@ -459,7 +459,7 @@
   "soru": "Her ayın kârını hesapla",
   "sql": "SELECT month, revenue-expenses FROM {t}",
   "uretilen_sql": "SELECT \"month\", (\"revenue\" - \"expenses\") AS \"kar\" FROM \"dataset_ornek_finans_verisi\"",
-  "saniye": 0.02,
+  "saniye": 0.01,
   "sonuc": "dogru"
  },
  {
@@ -479,7 +479,7 @@
   "soru": "Teslim edilmemiş gönderilerin ortalama mesafesi kaç km?",
   "sql": "SELECT AVG(distance_km) FROM {t} WHERE status<>'Delivered'",
   "uretilen_sql": "SELECT AVG(\"distance_km\") AS \"avg_distance_km\" FROM \"dataset_ornek_lojistik_verisi\" WHERE \"status\" <> 'Delivered'",
-  "saniye": 0.0,
+  "saniye": 0.02,
   "sonuc": "dogru"
  },
  {
@@ -489,7 +489,7 @@
   "soru": "Öğrencilerin yaş ortalaması kaç?",
   "sql": null,
   "uretilen_sql": null,
-  "saniye": 0.01,
+  "saniye": 0.02,
   "sonuc": "red"
  },
  {
@@ -529,7 +529,7 @@
   "soru": "Kargoların ortalama ağırlığı nedir?",
   "sql": null,
   "uretilen_sql": null,
-  "saniye": 0.02,
+  "saniye": 0.0,
   "sonuc": "red"
  },
  {

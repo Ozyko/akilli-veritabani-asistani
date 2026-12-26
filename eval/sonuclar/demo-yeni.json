@@ -56,7 +56,7 @@
   "soru": "Ortalama aylık gelir nedir?",
   "sql": "SELECT AVG(revenue) FROM {t}",
   "uretilen_sql": "SELECT AVG(\"revenue\") AS \"avg_revenue\" FROM \"dataset_ornek_finans_verisi\"",
-  "saniye": 0.02,
+  "saniye": 0.0,
   "sonuc": "dogru"
  },
  {
@@ -76,7 +76,7 @@
   "soru": "Tarih türündeki kitaplar hangileri?",
   "sql": "SELECT book FROM {t} WHERE genre='History'",
   "uretilen_sql": "SELECT * FROM \"dataset_ornek_kutuphane_verisi\" WHERE \"genre\" = 'History'",
-  "saniye": 0.02,
+  "saniye": 0.0,
   "sonuc": "dogru"
  },
  {
@@ -86,7 +86,7 @@
   "soru": "Geliri 10000 ile 20000 arasında olan siparişleri göster",
   "sql": "SELECT order_id FROM {t} WHERE revenue BETWEEN 10000 AND 20000",
   "uretilen_sql": "SELECT * FROM \"dataset_ornek_satislar_verisi\" WHERE \"revenue\" BETWEEN 10000 AND 20000",
-  "saniye": 0.02,
+  "saniye": 0.03,
   "sonuc": "dogru"
  },
  {
@@ -106,7 +106,7 @@
   "soru": "Sıcaklığı 25 dereceden yüksek olan şehirler hangileri?",
   "sql": "SELECT city FROM {t} WHERE temperature_c>25",
   "uretilen_sql": "SELECT \"city\" FROM \"dataset_ornek_iklim_verisi\" WHERE \"temperature_c\" > 25",
-  "saniye": 0.01,
+  "saniye": 0.02,
   "sonuc": "dogru"
  },
  {
@@ -116,7 +116,7 @@
   "soru": "En az 8 galibiyeti olan takımlar hangileri?",
   "sql": "SELECT team FROM {t} WHERE wins>=8",
   "uretilen_sql": "SELECT * FROM \"dataset_ornek_spor_verisi\" WHERE \"wins\" >= 8",
-  "saniye": 0.02,
+  "saniye": 0.01,
   "sonuc": "dogru"
  },
  {
@@ -126,7 +126,7 @@
   "soru": "Etkinlik türüne göre toplam katılımcı sayısını göster",
   "sql": "SELECT event_type,SUM(attendees) FROM {t} GROUP BY event_type",
   "uretilen_sql": "SELECT \"event_type\", SUM(\"attendees\") AS \"sum_attendees\" FROM \"dataset_ornek_etkinlikler_verisi\" GROUP BY \"event_type\" ORDER BY \"sum_attendees\" DESC",
-  "saniye": 0.02,
+  "saniye": 0.0,
   "sonuc": "dogru"
  },
  {
@@ -157,7 +157,7 @@
   "soru": "Puanı en yüksek 2 kitabın adı ve puanı nedir?",
   "sql": "SELECT book,rating FROM {t} ORDER BY rating DESC LIMIT 2",
   "uretilen_sql": "SELECT \"book\", \"rating\" FROM \"dataset_ornek_kutuphane_verisi\" ORDER BY \"rating\" DESC LIMIT 2",
-  "saniye": 0.02,
+  "saniye": 0.0,
   "sonuc": "dogru"
  },
  {
@@ -167,7 +167,7 @@
   "soru": "Dizel olmayan kaç araç var?",
   "sql": "SELECT COUNT(*) FROM {t} WHERE fuel<>'Diesel'",
   "uretilen_sql": "SELECT COUNT(*) AS \"kayit_sayisi\" FROM \"dataset_ornek_araclar_verisi\" WHERE \"fuel\" <> 'Diesel'",
-  "saniye": 0.03,
+  "saniye": 0.02,
   "sonuc": "dogru"
  },
  {
@@ -177,7 +177,7 @@
   "soru": "Geliri ortalamanın altında olan siparişleri listele",
   "sql": "SELECT order_id FROM {t} WHERE revenue<(SELECT AVG(revenue) FROM {t})",
   "uretilen_sql": "SELECT * FROM \"dataset_ornek_satislar_verisi\" WHERE \"revenue\" < (SELECT AVG(\"revenue\") FROM \"dataset_ornek_satislar_verisi\")",
-  "saniye": 0.03,
+  "saniye": 0.01,
   "sonuc": "dogru"
  },
  {
@@ -187,7 +187,7 @@
   "soru": "Birden fazla aracı olan şehirler hangileri?",
   "sql": "SELECT city FROM {t} GROUP BY city HAVING COUNT(*)>1",
   "uretilen_sql": "SELECT \"city\", COUNT(*) AS \"kayit_sayisi\" FROM \"dataset_ornek_araclar_verisi\" GROUP BY \"city\" HAVING COUNT(*) > 1 ORDER BY \"city\"",
-  "saniye": 0.05,
+  "saniye": 0.02,
   "sonuc": "dogru"
  },
  {
@@ -207,7 +207,7 @@
   "soru": "Kategori ve bölgeye göre ortalama geliri göster",
   "sql": "SELECT category,region,AVG(revenue) FROM {t} GROUP BY category,region",
   "uretilen_sql": "SELECT \"category\", \"region\", AVG(\"revenue\") AS \"avg_revenue\" FROM \"dataset_ornek_satislar_verisi\" GROUP BY \"category\", \"region\" ORDER BY \"avg_revenue\" DESC",
-  "saniye": 0.05,
+  "saniye": 0.02,
   "sonuc": "dogru"
  },
  {
@@ -247,7 +247,7 @@
   "soru": "Her bölümde notu en yüksek öğrenci kim?",
   "sql": "SELECT department,name FROM {t} a WHERE gpa=(SELECT MAX(gpa) FROM {t} b WHERE b.department=a.department)",
   "uretilen_sql": "SELECT * FROM \"dataset_ornek_ogrenciler_verisi\" WHERE (\"department\", \"gpa\") IN (SELECT \"department\", MAX(\"gpa\") FROM \"dataset_ornek_ogrenciler_verisi\" GROUP BY \"department\") ORDER BY \"department\"",
-  "saniye": 0.02,
+  "saniye": 0.03,
   "sonuc": "dogru"
  },
  {
@@ -257,7 +257,7 @@
   "soru": "Hangi ayda kâr en yüksek?",
   "sql": "SELECT month FROM {t} ORDER BY revenue-expenses DESC LIMIT 1",
   "uretilen_sql": "SELECT \"month\", (\"revenue\" - \"expenses\") AS \"kar\" FROM \"dataset_ornek_finans_verisi\" WHERE (\"revenue\" - \"expenses\") = (SELECT MAX((\"revenue\" - \"expenses\")) FROM \"dataset_ornek_finans_verisi\")",
-  "saniye": 0.02,
+  "saniye": 0.03,
   "sonuc": "dogru"
  },
  {
@@ -277,7 +277,7 @@
   "soru": "Gelecek hafta hangi takım kazanır?",
   "sql": null,
   "uretilen_sql": null,
-  "saniye": 0.0,
+  "saniye": 0.02,
   "sonuc": "red"
  },
  {
@@ -287,7 +287,7 @@
   "soru": "Personel maaşlarının toplamı ne kadar?",
   "sql": null,
   "uretilen_sql": null,
-  "saniye": 0.02,
+  "saniye": 0.0,
   "sonuc": "red"
  },
  {

@@ -28,10 +28,10 @@ MEASURE_WORDS = {"sayi", "miktar", "tutar", "deger", "adet", "number", "amount",
 SOLD_WORDS = {"satan", "satilan", "satildi", "satilmis", "satmis", "satti"}  # only next to a column that counts sold items
 ENGLISH_HINTS = {"the", "in", "from", "with", "is", "are", "show", "list", "which", "who", "that", "how", "do", "does", "of",
                  "by", "count", "have", "has", "students", "and", "or", "all", "average", "total"}
-COUNTABLE_PARTS = {"tickets", "copies", "attendees", "units", "quantity", "bilet", "kopya", "katilimci", "adet", "miktar"}
+COUNTABLE_PARTS = {"wins", "galibiyet", "tickets", "copies", "attendees", "units", "quantity", "bilet", "kopya", "katilimci", "adet", "miktar"}
 # Verbs that add nothing, but only when the table has the column they talk about.
 CONTEXT_VERBS = {
-    "yasayan": {"city", "sehir", "il"}, "yasiyor": {"city", "sehir", "il"}, "oturan": {"city", "sehir", "il"}, "oturuyor": {"city", "sehir", "il"},
+    "bulunuyor": {"city", "sehir", "il"}, "yasayan": {"city", "sehir", "il"}, "yasiyor": {"city", "sehir", "il"}, "oturan": {"city", "sehir", "il"}, "oturuyor": {"city", "sehir", "il"},
     "okuyan": {"department", "bolum", "grade", "sinif"}, "okuyor": {"department", "bolum", "grade", "sinif"},
     "satilan": {"price", "fiyat"}, "satilmis": {"price", "fiyat"},
     "toplayan": {"points", "puan"}, "toplamis": {"points", "puan"}, "topladi": {"points", "puan"},
@@ -193,6 +193,8 @@ def tokenize(text: str) -> list[tuple[str, str]]:
         word = normalize(original)
         if question_word := QUESTION_ENDING.fullmatch(word):
             word = question_word.group(1)
+        elif spoken := re.fullmatch(r"(\w+m[iu]s|gun|lira|fazla|yuksek|dusuk|az|cok)[dt][iu]r", word):
+            word = spoken.group(1)  # "satmıştır", "kaç gündür"
         match = re.fullmatch(r"(-?\d+(?:[.,]\d+)*)([a-z]*)", word)
         if match and (not match.group(2) or match.group(2) in SUFFIXES):
             word = clean_number(match.group(1))
@@ -302,6 +304,8 @@ class Question:
                 measure.append(index)  # "bilet sayısına göre"
             elif word != GONE and step > 0 and not used and word in {"the", "each", "their"}:
                 measure.append(index)
+            elif word != GONE and step < 0 and used and index > 0 and stems(word) & MEASURE_WORDS and any(c.matches(self.words[index - 1]) for c in candidates):
+                measure.append(index)  # "yağış miktarı 22 mm"
             else:
                 break
             index += step
@@ -394,6 +398,8 @@ def read_value_filters(q: Question, columns: list[Column], table: str, distinct_
             for i in neighbours:
                 if column.matches(q.words[i]):
                     q.take(i)
+                    if i + 1 < len(q.words) and q.words[i + 1] != GONE and stems(q.words[i + 1]) & {"tur", "tip"}:
+                        q.take(i + 1)  # "dizel yakıt tipi"
                     break
             entry = next((f for f in filters if f.column is column and f.negated == negated), None)
             if not entry:
@@ -551,7 +557,7 @@ def read_number_filters(q: Question, numeric: list[Column], entities: set[str]) 
         q.words[found[2] - 1] = "1"
     # "20 adetten fazla" -> "adetten 20 fazla", so the unit is read like any other column word.
     for i in range(len(q.words) - 2):
-        if re.fullmatch(NUM, q.words[i]) and re.fullmatch(COMPARATIVE, q.words[i + 2]) and any(c.matches(q.words[i + 1]) for c in numeric):
+        if re.fullmatch(NUM, q.words[i]) and (re.fullmatch(COMPARATIVE, q.words[i + 2]) or q.words[i + 2] == "olan" and (i == 0 or q.words[i - 1] not in {"az", "fazla", "cok"})) and any(c.matches(q.words[i + 1]) for c in numeric):
             for items in (q.words, q.originals):
                 items[i], items[i + 1] = items[i + 1], items[i]
     for pattern, operator in COMPARISONS:
@@ -665,6 +671,10 @@ def build(question: str, schemas: list[dict], distinct_values, value_range, is_u
     if found := q.find(r"kac (?:adet|tane) \w+"):  # "kaç adet sipariş" counts orders, not units
         if stems(q.words[found[2] - 1]) & entities:
             q.take(found[1] + 1)
+    if found := q.find(r"kac tane"):
+        q.take(found[1] + 1)
+    if (found := q.find(r"kac (?:lira|tl)")) and any(set(c.parts) & {"price", "revenue", "budget", "expenses", "amount", "income"} for c in columns):
+        q.take(found[1] + 1)
     if found := q.find(rf"{NUM} veya(?= (?:daha|uzeri\w*|ustu\w*|alti\w*|yuksek|fazla|buyuk|cok|dusuk|az|kucuk)(?!\S))"):
         q.words[found[2] - 1] = "ve"  # "4.6 veya daha yüksek" is one condition, not an alternative
     while found := q.find(r"hangi(?:si)?(?: \w+)? daha (?:fazla|cok|yuksek|buyuk|az|dusuk|kucuk)"):  # "hangisi daha fazla gelir" ranks the rows
@@ -764,10 +774,14 @@ def build(question: str, schemas: list[dict], distinct_values, value_range, is_u
     if superlative and count:
         # "En düşük sıcaklık kaç derece?" asks for the value itself, not for a number of rows.
         after = counted[2]
-        while after < len(q.words) and q.words[after] != GONE and (superlative[0] and superlative[0].matches(q.words[after]) or q.words[after] in {"tl", "lira"}):
+        if not superlative[0] and counted[0].group(0).startswith("sayi") and counted[1] and stems(q.words[counted[1] - 1]) & entities:
+            after = len(q.words)  # "sipariş sayısı en fazla olan kategori" ranks groups by their row count
+        # "teslimat süresi kaç gündür": the unit repeats a column that was already named
+        named_before = [c for c in numeric if any(c.matches(w) for w in q.words[:counted[1]])]
+        while after < len(q.words) and q.words[after] != GONE and (superlative[0] and any(c.matches(q.words[after]) for c in [superlative[0]] + named_before) or q.words[after] in {"tl", "lira"}):
             q.take(after)
             after += 1
-        if not superlative[0] or any(w != GONE for w in q.words[after:]):
+        if (not superlative[0] and after < len(q.words)) or any(w != GONE for w in q.words[after:]):
             reject("en yüksek/en düşük isteği ile sayma aynı soruda desteklenmiyor.")
         count = False
     if (count or total or average) and not (superlative or by_columns or having):
@@ -825,6 +839,8 @@ def build(question: str, schemas: list[dict], distinct_values, value_range, is_u
             # "Zeynep Kaya'nın notu kaç?", "Anka'nın kaç galibiyeti var?" ask for the value in a row, not for a number of rows.
             if not (value_filters or number_filters or date_filters):
                 reject(f"\"{value_of[0].name}\" değeri hangi kayıt için isteniyor? Toplam mı, ortalama mı istediğini belirt.")
+            if min(value_of[1]) > counted[1] and not any(unique(f.column) and len(f.values) == 1 and not f.negated for f in value_filters):
+                reject(f"birden çok kaydın \"{value_of[0].name}\" değeri olabilir; toplam mı, ortalama mı istediğini belirt.")
             count = False
         elif len(hits) == 1:
             distinct, indexes = next(iter(hits.values()))

@@ -1,6 +1,6 @@
 # Ölçüm sonucu: demo
 
-- Tarih: 2026-12-26 04:22
+- Tarih: 2026-12-26 04:23
 - Model: yok (kural tabanlı)
 - Ölçülen soru: 50 / 50
 - **Yürütme doğruluğu (EX): 47 / 50 (%94,0)**
@@ -44,7 +44,7 @@ Yanıtlanamaz sorularda doğru davranış reddetmektir.
 | bagimsiz-23 | Sinema | Bilet satışı 1000'den fazla olan filmler nelerdir? | dogru | – | `SELECT * FROM "dataset_ornek_sinema_verisi" WHERE "tickets_sold" > 1000` |
 | bagimsiz-24 | Sinema | Geliri 200.000 TL'den düşük olan filmlerin türleri nelerdir? | dogru | – | `SELECT "film", "genre" FROM "dataset_ornek_sinema_verisi" WHERE "revenue" < 200000` |
 | bagimsiz-25 | Sinema | Her türdeki filmlerin toplam gelirleri nelerdir? | dogru | – | `SELECT "genre", SUM("revenue") AS "sum_revenue" FROM "dataset_ornek_sinema_verisi" GROUP BY "genre" ORDER BY "sum_revenue" DESC` |
-| bagimsiz-26 | Spor | Anka takımının kaç galibiyeti var? | dogru | – | `SELECT "wins" FROM "dataset_ornek_spor_verisi" WHERE "team" = 'Anka'` |
+| bagimsiz-26 | Spor | Anka takımının kaç galibiyeti var? | dogru | – | `SELECT SUM("wins") AS "sum_wins" FROM "dataset_ornek_spor_verisi" WHERE "team" = 'Anka'` |
 | bagimsiz-27 | Spor | First liginde en çok puan toplayan takım hangisi? | dogru | – | `SELECT * FROM "dataset_ornek_spor_verisi" WHERE "league" = 'First' AND "points" = (SELECT MAX("points") FROM "dataset_ornek_spor_verisi" WHERE "league" = 'First')` |
 | bagimsiz-28 | Spor | Premier ligindeki takımların toplam galibiyet sayısı kaçtır? | dogru | – | `SELECT SUM("wins") AS "sum_wins" FROM "dataset_ornek_spor_verisi" WHERE "league" = 'Premier'` |
 | bagimsiz-29 | Spor | Puanları 20'den fazla olan takım hangisi ve hangi ligde mücadele ediyor? | dogru | – | `SELECT "team", "league" FROM "dataset_ornek_spor_verisi" WHERE "points" > 20` |
