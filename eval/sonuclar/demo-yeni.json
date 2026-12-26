@@ -1,0 +1,303 @@
+[
+ {
+  "id": "yeni-kolay-01",
+  "alan": "Öğrenciler",
+  "zorluk": "kolay",
+  "soru": "Bursa'da oturan öğrenciler",
+  "sql": "SELECT name FROM {t} WHERE city='Bursa'",
+  "uretilen_sql": "SELECT * FROM \"dataset_ornek_ogrenciler_verisi\" WHERE \"city\" = 'Bursa'",
+  "saniye": 0.03,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-kolay-02",
+  "alan": "Araçlar",
+  "zorluk": "kolay",
+  "soru": "En eski aracın model yılı kaç?",
+  "sql": "SELECT MIN(year) FROM {t}",
+  "uretilen_sql": "SELECT \"model\", \"year\" FROM \"dataset_ornek_araclar_verisi\" WHERE \"year\" = (SELECT MIN(\"year\") FROM \"dataset_ornek_araclar_verisi\")",
+  "saniye": 0.03,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-kolay-03",
+  "alan": "Spor",
+  "zorluk": "kolay",
+  "soru": "En düşük puan kaç?",
+  "sql": "SELECT MIN(points) FROM {t}",
+  "uretilen_sql": "SELECT MIN(\"points\") AS \"min_points\" FROM \"dataset_ornek_spor_verisi\"",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-kolay-04",
+  "alan": "Lojistik",
+  "zorluk": "kolay",
+  "soru": "Anadolu Kargo şirketinin gönderilerini göster",
+  "sql": "SELECT shipment FROM {t} WHERE carrier='Anadolu Kargo'",
+  "uretilen_sql": "SELECT * FROM \"dataset_ornek_lojistik_verisi\" WHERE \"carrier\" = 'Anadolu Kargo'",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-kolay-05",
+  "alan": "Etkinlikler",
+  "zorluk": "kolay",
+  "soru": "Atölye türündeki etkinlikleri göster",
+  "sql": "SELECT event FROM {t} WHERE event_type='Workshop'",
+  "uretilen_sql": "SELECT * FROM \"dataset_ornek_etkinlikler_verisi\" WHERE \"event_type\" = 'Workshop'",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-kolay-06",
+  "alan": "Finans",
+  "zorluk": "kolay",
+  "soru": "Ortalama aylık gelir nedir?",
+  "sql": "SELECT AVG(revenue) FROM {t}",
+  "uretilen_sql": "SELECT AVG(\"revenue\") AS \"avg_revenue\" FROM \"dataset_ornek_finans_verisi\"",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-kolay-07",
+  "alan": "İklim",
+  "zorluk": "kolay",
+  "soru": "Kaç şehrin verisi var?",
+  "sql": "SELECT COUNT(DISTINCT city) FROM {t}",
+  "uretilen_sql": "SELECT COUNT(DISTINCT \"city\") AS \"farkli_city\" FROM \"dataset_ornek_iklim_verisi\"",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-kolay-08",
+  "alan": "Kütüphane",
+  "zorluk": "kolay",
+  "soru": "Tarih türündeki kitaplar hangileri?",
+  "sql": "SELECT book FROM {t} WHERE genre='History'",
+  "uretilen_sql": "SELECT * FROM \"dataset_ornek_kutuphane_verisi\" WHERE \"genre\" = 'History'",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-orta-01",
+  "alan": "Satışlar",
+  "zorluk": "orta",
+  "soru": "Geliri 10000 ile 20000 arasında olan siparişleri göster",
+  "sql": "SELECT order_id FROM {t} WHERE revenue BETWEEN 10000 AND 20000",
+  "uretilen_sql": "SELECT * FROM \"dataset_ornek_satislar_verisi\" WHERE \"revenue\" BETWEEN 10000 AND 20000",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-orta-02",
+  "alan": "Araçlar",
+  "zorluk": "orta",
+  "soru": "En yeni 3 aracın modeli ve yılı nedir?",
+  "sql": "SELECT model,year FROM {t} ORDER BY year DESC LIMIT 3",
+  "uretilen_sql": "SELECT \"model\", \"year\" FROM \"dataset_ornek_araclar_verisi\" ORDER BY \"year\" DESC LIMIT 3",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-orta-03",
+  "alan": "İklim",
+  "zorluk": "orta",
+  "soru": "Sıcaklığı 25 dereceden yüksek olan şehirler hangileri?",
+  "sql": "SELECT city FROM {t} WHERE temperature_c>25",
+  "uretilen_sql": "SELECT \"city\" FROM \"dataset_ornek_iklim_verisi\" WHERE \"temperature_c\" > 25",
+  "saniye": 0.01,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-orta-04",
+  "alan": "Spor",
+  "zorluk": "orta",
+  "soru": "En az 8 galibiyeti olan takımlar hangileri?",
+  "sql": "SELECT team FROM {t} WHERE wins>=8",
+  "uretilen_sql": "SELECT * FROM \"dataset_ornek_spor_verisi\" WHERE \"wins\" >= 8",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-orta-05",
+  "alan": "Etkinlikler",
+  "zorluk": "orta",
+  "soru": "Etkinlik türüne göre toplam katılımcı sayısını göster",
+  "sql": "SELECT event_type,SUM(attendees) FROM {t} GROUP BY event_type",
+  "uretilen_sql": "SELECT \"event_type\", SUM(\"attendees\") AS \"sum_attendees\" FROM \"dataset_ornek_etkinlikler_verisi\" GROUP BY \"event_type\" ORDER BY \"sum_attendees\" DESC",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-orta-06",
+  "alan": "Lojistik",
+  "zorluk": "orta",
+  "soru": "Gönderileri teslim süresine göre kısadan uzuna sırala",
+  "sql": "SELECT shipment FROM {t} ORDER BY delivery_days",
+  "sirali": true,
+  "uretilen_sql": "SELECT * FROM \"dataset_ornek_lojistik_verisi\" ORDER BY \"delivery_days\" ASC",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-orta-07",
+  "alan": "Öğrenciler",
+  "zorluk": "orta",
+  "soru": "Hangi bölümde kaç öğrenci okuyor?",
+  "sql": "SELECT department,COUNT(*) FROM {t} GROUP BY department",
+  "uretilen_sql": "SELECT \"department\", COUNT(*) AS \"kayit_sayisi\" FROM \"dataset_ornek_ogrenciler_verisi\" GROUP BY \"department\" ORDER BY \"kayit_sayisi\" DESC",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-orta-08",
+  "alan": "Kütüphane",
+  "zorluk": "orta",
+  "soru": "Puanı en yüksek 2 kitabın adı ve puanı nedir?",
+  "sql": "SELECT book,rating FROM {t} ORDER BY rating DESC LIMIT 2",
+  "uretilen_sql": "SELECT \"book\", \"rating\" FROM \"dataset_ornek_kutuphane_verisi\" ORDER BY \"rating\" DESC LIMIT 2",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-zor-01",
+  "alan": "Araçlar",
+  "zorluk": "zor",
+  "soru": "Dizel olmayan kaç araç var?",
+  "sql": "SELECT COUNT(*) FROM {t} WHERE fuel<>'Diesel'",
+  "uretilen_sql": "SELECT COUNT(*) AS \"kayit_sayisi\" FROM \"dataset_ornek_araclar_verisi\" WHERE \"fuel\" <> 'Diesel'",
+  "saniye": 0.03,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-zor-02",
+  "alan": "Satışlar",
+  "zorluk": "zor",
+  "soru": "Geliri ortalamanın altında olan siparişleri listele",
+  "sql": "SELECT order_id FROM {t} WHERE revenue<(SELECT AVG(revenue) FROM {t})",
+  "uretilen_sql": "SELECT * FROM \"dataset_ornek_satislar_verisi\" WHERE \"revenue\" < (SELECT AVG(\"revenue\") FROM \"dataset_ornek_satislar_verisi\")",
+  "saniye": 0.03,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-zor-03",
+  "alan": "Araçlar",
+  "zorluk": "zor",
+  "soru": "Birden fazla aracı olan şehirler hangileri?",
+  "sql": "SELECT city FROM {t} GROUP BY city HAVING COUNT(*)>1",
+  "uretilen_sql": "SELECT \"city\", COUNT(*) AS \"kayit_sayisi\" FROM \"dataset_ornek_araclar_verisi\" GROUP BY \"city\" HAVING COUNT(*) > 1 ORDER BY \"city\"",
+  "saniye": 0.05,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-zor-04",
+  "alan": "Satışlar",
+  "zorluk": "zor",
+  "soru": "8 Ocak 2025'ten önceki siparişlerin toplam adedi kaç?",
+  "sql": "SELECT SUM(units) FROM {t} WHERE order_date<'2025-01-08'",
+  "uretilen_sql": "SELECT SUM(\"units\") AS \"sum_units\" FROM \"dataset_ornek_satislar_verisi\" WHERE \"order_date\" < '2025-01-08'",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-zor-05",
+  "alan": "Satışlar",
+  "zorluk": "zor",
+  "soru": "Kategori ve bölgeye göre ortalama geliri göster",
+  "sql": "SELECT category,region,AVG(revenue) FROM {t} GROUP BY category,region",
+  "uretilen_sql": "SELECT \"category\", \"region\", AVG(\"revenue\") AS \"avg_revenue\" FROM \"dataset_ornek_satislar_verisi\" GROUP BY \"category\", \"region\" ORDER BY \"avg_revenue\" DESC",
+  "saniye": 0.05,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-zor-06",
+  "alan": "Satışlar",
+  "zorluk": "zor",
+  "soru": "Toplamda en çok gelir getiren kategori hangisi?",
+  "sql": "SELECT category FROM {t} GROUP BY category ORDER BY SUM(revenue) DESC LIMIT 1",
+  "uretilen_sql": "SELECT \"category\", SUM(\"revenue\") AS \"sum_revenue\" FROM \"dataset_ornek_satislar_verisi\" GROUP BY \"category\" HAVING SUM(\"revenue\") = (SELECT MAX(v) FROM (SELECT SUM(\"revenue\") AS v FROM \"dataset_ornek_satislar_verisi\" GROUP BY \"category\"))",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-zor-07",
+  "alan": "Satışlar",
+  "zorluk": "zor",
+  "soru": "Toplam adedi 100'ü geçen kategoriler hangileri?",
+  "sql": "SELECT category FROM {t} GROUP BY category HAVING SUM(units)>100",
+  "uretilen_sql": "SELECT \"category\", SUM(\"units\") AS \"sum_units\" FROM \"dataset_ornek_satislar_verisi\" GROUP BY \"category\" HAVING SUM(\"units\") > 100 ORDER BY \"category\"",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-zor-08",
+  "alan": "Etkinlikler",
+  "zorluk": "zor",
+  "soru": "Katılımcı başına bütçeyi hesaplayıp etkinliklerle birlikte göster",
+  "sql": "SELECT event,budget*1.0/attendees FROM {t}",
+  "uretilen_sql": "SELECT \"event\", (\"budget\" * 1.0 / NULLIF(\"attendees\", 0)) AS \"budget_per_attendees\" FROM \"dataset_ornek_etkinlikler_verisi\"",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-zor-09",
+  "alan": "Öğrenciler",
+  "zorluk": "zor",
+  "soru": "Her bölümde notu en yüksek öğrenci kim?",
+  "sql": "SELECT department,name FROM {t} a WHERE gpa=(SELECT MAX(gpa) FROM {t} b WHERE b.department=a.department)",
+  "uretilen_sql": "SELECT * FROM \"dataset_ornek_ogrenciler_verisi\" WHERE (\"department\", \"gpa\") IN (SELECT \"department\", MAX(\"gpa\") FROM \"dataset_ornek_ogrenciler_verisi\" GROUP BY \"department\") ORDER BY \"department\"",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-zor-10",
+  "alan": "Finans",
+  "zorluk": "zor",
+  "soru": "Hangi ayda kâr en yüksek?",
+  "sql": "SELECT month FROM {t} ORDER BY revenue-expenses DESC LIMIT 1",
+  "uretilen_sql": "SELECT \"month\", (\"revenue\" - \"expenses\") AS \"kar\" FROM \"dataset_ornek_finans_verisi\" WHERE (\"revenue\" - \"expenses\") = (SELECT MAX((\"revenue\" - \"expenses\")) FROM \"dataset_ornek_finans_verisi\")",
+  "saniye": 0.02,
+  "sonuc": "dogru"
+ },
+ {
+  "id": "yeni-yanitlanamaz-01",
+  "alan": "Kütüphane",
+  "zorluk": "yanitlanamaz",
+  "soru": "Kitapların sayfa sayısı ortalaması nedir?",
+  "sql": null,
+  "uretilen_sql": null,
+  "saniye": 0.01,
+  "sonuc": "red"
+ },
+ {
+  "id": "yeni-yanitlanamaz-02",
+  "alan": "Spor",
+  "zorluk": "yanitlanamaz",
+  "soru": "Gelecek hafta hangi takım kazanır?",
+  "sql": null,
+  "uretilen_sql": null,
+  "saniye": 0.0,
+  "sonuc": "red"
+ },
+ {
+  "id": "yeni-yanitlanamaz-03",
+  "alan": "Finans",
+  "zorluk": "yanitlanamaz",
+  "soru": "Personel maaşlarının toplamı ne kadar?",
+  "sql": null,
+  "uretilen_sql": null,
+  "saniye": 0.02,
+  "sonuc": "red"
+ },
+ {
+  "id": "yeni-yanitlanamaz-04",
+  "alan": "Etkinlikler",
+  "zorluk": "yanitlanamaz",
+  "soru": "Etkinliklerin konuşmacıları kimler?",
+  "sql": null,
+  "uretilen_sql": null,
+  "saniye": 0.02,
+  "sonuc": "red"
+ }
+]
