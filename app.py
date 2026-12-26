@@ -473,7 +473,7 @@ def llm_sql(question: str, context: list[str], role_profile="analyst"):
 
 def clean_sql(text: str) -> str:
     """Take the statement out of an optional ```sql fence."""
-    fenced=re.search(r"(?is)```(?:sql|sqlite)?\s*(.*?)```",text)
+    fenced=re.search(r"(?is)```(?:sqlite|sql)?\s*(.*?)```",text)
     text=(fenced.group(1) if fenced else text).strip().strip("`")
     return re.sub(r"(?i)^sql(?:ite)?\s+(?=select|with)","",text).strip()
 

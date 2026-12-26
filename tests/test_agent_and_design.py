@@ -65,6 +65,7 @@ class SelfCorrectionTests(Base):
     def test_fenced_sql_is_cleaned(self):
         self.assertEqual(app.clean_sql("İşte:\n```sql\nSELECT 1;\n```"), "SELECT 1;")
         self.assertEqual(app.clean_sql("sql\nSELECT 1"), "SELECT 1")
+        self.assertEqual(app.clean_sql("```sqlite\nSELECT 1\n```"), "SELECT 1")
 
 
 class DesignTests(Base):
