@@ -21,6 +21,29 @@ ANSWERED = [
     ("Araçlar", "2020'den sonra üretilen araçların ortalama fiyatı", 11860000 / 7),
     ("Öğrenciler", "En yüksek notu alan 3 öğrenci", [3, 1, 5]),
     ("Öğrenciler", "Notu 80'den yüksek öğrencileri listele", []),
+    # Negation, dates, groups, ratios and computed profit
+    ("Öğrenciler", "Ankara dışındaki öğrencileri göster", [2, 3, 5, 6]),
+    ("Öğrenciler", "Show students not in Ankara", [2, 3, 5, 6]),
+    ("Öğrenciler", "Ankara ve İzmir dışındaki öğrenciler", [2, 5, 6]),
+    ("Öğrenciler", "Zeynep Kaya'nın notu kaç?", 3.82),
+    ("Öğrenciler", "En çok öğrencisi olan bölüm hangisi?", ["Bilgisayar Muhendisligi"]),
+    ("Öğrenciler", "Hangi şehirde en çok öğrenci var?", ["Ankara", "Istanbul"]),
+    ("Öğrenciler", "Ortalama notu 3'ten yüksek bölümler", ["Bilgisayar Muhendisligi", "Matematik"]),
+    ("Öğrenciler", "10. sınıf öğrencileri", [1, 6]),
+    ("Araçlar", "Hibrit olmayan araçlar", [2, 3, 4, 6, 7, 8]),
+    ("Araçlar", "Ankara'da olmayan hibrit araçlar", [1, 5]),
+    ("Araçlar", "Araçları pahalıdan ucuza sırala", [6, 5, 7, 3, 8, 1, 2, 4]),
+    ("Araçlar", "2021 ile 2023 arasında üretilen araçlar", [1, 2, 3, 6, 7, 8]),
+    ("Satışlar", "Ocak ayındaki satışların toplam adedi", 303),
+    ("Satışlar", "5 Ocak 2025 ile 9 Ocak 2025 arasındaki satışların toplam geliri", 44000),
+    ("Satışlar", "Total revenue excluding Marmara", 94100),
+    ("Satışlar", "Toplam geliri en yüksek 2 bölge", ["Marmara", "Ege"]),
+    ("Satışlar", "Adet başına gelir en yüksek sipariş", [1005]),
+    ("Lojistik", "Teslim edilmeyen gönderiler", ["SHP-102", "SHP-104"]),
+    ("Lojistik", "Gecikmeyen gönderi sayısı", 3),
+    ("İklim", "Hangi şehirde sıcaklık en yüksek", ["Mombasa"]),
+    ("Finans", "Toplam kar", 367000),
+    ("Finans", "En kârlı ay hangisi?", ["April"]),
     # Further questions per topic
     ("Öğrenciler", "Notu 3'ten yüksek kaç öğrenci var?", 3),
     ("Öğrenciler", "Ankara veya İzmir'deki öğrenciler", [1, 3, 4]),
@@ -55,22 +78,22 @@ ANSWERED = [
     ("Etkinlikler", "100'den fazla katılımcısı olan etkinlikler", ["Teknoloji Gunu", "Mezunlar Bulusmasi", "Kariyer Forumu"]),
 ]
 REFUSED = [
-    ("Öğrenciler", "Ankara dışındaki öğrencileri göster"),
-    ("Öğrenciler", "Show students not in Ankara"),
+    ("Öğrenciler", "Ankara'daki notu 3'ten yüksek olmayan öğrenciler"),
+    ("Öğrenciler", "Notu sınıf ortalamasının üzerinde olan öğrenciler"),
     ("Öğrenciler", "Notu 3'ten yüksek olmayan öğrenciler"),
     ("Öğrenciler", "En başarılı öğrenci kim?"),
     ("Öğrenciler", "Son 3 öğrenci"),
     ("Öğrenciler", "Kız öğrenci sayısı"),
-    ("Araçlar", "Hibrit olmayan araçlar"),
-    ("Satışlar", "Ocak ayındaki satışlar"),
+    ("Araçlar", "Fiyatı 1 milyonu geçen şehirler"),
+    ("Satışlar", "35 Ocak 2025'ten sonraki satışlar"),
     ("Satışlar", "Toplam satış"),
-    ("Satışlar", "Bölge ve kategoriye göre toplam gelir"),
-    ("Satışlar", "Total revenue excluding Marmara"),
-    ("Lojistik", "Teslim edilmeyen gönderiler"),
-    ("Lojistik", "Gecikmeyen gönderi sayısı"),
+    ("Satışlar", "Geliri 10000'i geçen bölgeler"),
+    ("Satışlar", "Hangi bölgede gelir en yüksek?"),
+    ("Finans", "Gideri gelirinden fazla olan aylar"),
+    ("Finans", "Kategorilere göre kâr"),
     ("Sinema", "Kaç film satıldı"),
-    ("İklim", "Hangi şehirde sıcaklık en yüksek"),
-    ("Finans", "Toplam kar"),
+    ("Spor", "Puanı en yüksek lig"),
+    ("Öğrenciler", "Öğrencilerin notu kaç?"),
 ]
 
 
@@ -105,6 +128,12 @@ class DemoQuestionTests(unittest.TestCase):
     def test_group_totals_use_the_requested_metric(self):
         rows = app.process("Türlere göre toplam bilet sayısı", self.ids["Sinema"])["rows"]
         self.assertEqual({r["genre"]: r["sum_tickets_sold"] for r in rows}, {"Drama": 2890, "Sci-Fi": 2410, "Thriller": 980})
+
+    def test_two_group_columns(self):
+        rows = app.process("Bölge ve kategoriye göre toplam gelir", self.ids["Satışlar"])["rows"]
+        totals = {(r["region"], r["category"]): r["sum_revenue"] for r in rows}
+        self.assertEqual(sum(totals.values()), 147000)
+        self.assertEqual(totals["Marmara", "Ev"], 11900)
 
     def test_unsupported_questions_are_refused(self):
         for workspace, question in REFUSED:

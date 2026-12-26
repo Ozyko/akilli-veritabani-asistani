@@ -497,7 +497,11 @@ def demo_plan(question: str, workspace_id: int):
     def value_range(table,column):
         with closing(connect(readonly=True)) as conn:
             return tuple(conn.execute(f"SELECT MIN({quote_ident(column)}),MAX({quote_ident(column)}) FROM {quote_ident(table)}").fetchone())
-    return demo_query.build(question,all_schemas(workspace_id),distinct_values,value_range)
+    def is_unique(table,column):
+        with closing(connect(readonly=True)) as conn:
+            rows,distinct=conn.execute(f"SELECT COUNT(*),COUNT(DISTINCT {quote_ident(column)}) FROM {quote_ident(table)}").fetchone()
+            return rows==distinct
+    return demo_query.build(question,all_schemas(workspace_id),distinct_values,value_range,is_unique)
 
 def deterministic_sql(question: str, workspace_id: int):
     return demo_plan(question,workspace_id)["sql"]

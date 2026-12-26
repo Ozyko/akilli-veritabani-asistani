@@ -33,8 +33,8 @@ OUTCOMES = ("dogru", "yanlis", "red", "hata")
 LEVELS = ("kolay", "orta", "zor", "yanitlanamaz")
 
 
-def load_questions() -> list[dict]:
-    return json.loads((HERE / "sorular.json").read_text(encoding="utf-8"))
+def load_questions(name: str = "sorular") -> list[dict]:
+    return json.loads((HERE / f"{name}.json").read_text(encoding="utf-8"))
 
 
 def cell(value):
@@ -163,6 +163,7 @@ def main():
     parser.add_argument("--es-zamanli", type=int, default=1, help="Aynı anda sorulacak soru (yalnızca yerel sunucu için)")
     parser.add_argument("--baglam", choices=("sema", "sozluk", "degerler"), default="sozluk",
                         help="Modele giden bağlam: yalnızca şema; + sütun sözlüğü (uygulamanın varsayılanı); + kategori değerleri")
+    parser.add_argument("--sorular", choices=("sorular", "sorular_yeni"), default="sorular", help="Soru seti: eval/<ad>.json")
     args = parser.parse_args()
     app.CONTEXT_OPTIONS.update(notes=args.baglam != "sema", share_values=args.baglam == "degerler")
     if args.adres:  # never forward a real key found in the environment to another address
@@ -175,7 +176,7 @@ def main():
         if args.model:
             app.MODEL_CONFIG["model"] = args.model
     model = app.MODEL_CONFIG["model"] if args.mod == "llm" else "yok (kural tabanlı)"
-    questions, records, stopped = load_questions(), [], None
+    questions, records, stopped = load_questions(args.sorular), [], None
     with tempfile.TemporaryDirectory() as folder:
         app.DB = Path(folder) / "olcum.sqlite3"
         app.initialize_db()
@@ -204,6 +205,7 @@ def main():
     if args.mod == "llm":
         name += "-" + args.baglam
         model += {"sema": " (bağlam: yalnızca şema)", "sozluk": " (bağlam: şema + sütun sözlüğü)", "degerler": " (bağlam: şema + sütun sözlüğü + kategori değerleri)"}[args.baglam]
+    name += "-yeni" if args.sorular == "sorular_yeni" else ""
     name += "-eksik" if stopped else ""
     text = report(records, len(questions), args.mod, model)
     (folder / f"{name}.md").write_text(text, encoding="utf-8")
